@@ -44,6 +44,7 @@ echo "=== Configure + build ==="
     --enable-libopenjpeg \
     --enable-libopus \
     --enable-libsrt \
+    --enable-librist \
     --enable-libsvtav1 \
     --enable-libtheora \
     --enable-libvidstab \

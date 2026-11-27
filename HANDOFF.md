@@ -3,8 +3,8 @@
 ## Current goal (2026-11-27)
 1. FFmpeg source: release tarball → **FFmpeg git master** (clone) — DONE (build7)
 2. Add **VCA filter** (https://github.com/cd-athena/VCA-FFmpeg) — DONE (build7)
-3. **vca_cuda**: new CUDA filter, bit-exact CSV vs CPU `vca` (user: "make it, bit-exact with cpu version") — three upstream bugs fixed (see Debug state); **build14 (final) in flight** after 10-bit root cause
-4. Rebuild docker, test on freed 3080 Ti (tr4), push to Docker Hub only after tests pass
+3. **vca_cuda**: new CUDA filter, bit-exact CSV vs CPU `vca` — DONE (build14; three upstream bugs fixed, issue #2 posted)
+4. **RIST + CUDA libvmaf on the git-master image** (user: "add rist", "and add libvmaf_cuda of course !", "push docker tagged as latest at the end") — **DONE (build16)**: `:git-vca-cuda`/`:latest` now carries the full `:9.0.2` capability set (rist://, libvmaf_cuda, compat-driver bundle).
 
 ## Decisions
 - `build/build_ffmpeg_git.sh`: git clone --depth 1 master → `VCA-FFmpeg/install_vca.sh` → same configure flags as tarball build (nvccflags `-gencode arch=compute_75,code=compute_75 -O2` → PTX, JITs on sm_86) → **separate make/install commands** (an &&-chain under set -e silently skipped `make install` once — see build4).
@@ -58,10 +58,14 @@
 - **`:git-vca-cuda` pushed** to Docker Hub (tests green; `push14.log` `PUSH EXIT: 0`, digest sha256:ac664f6e…c9a7f).
 - **`:latest` retagged 2026-11-27** (user: "retag") → same digest as `:git-vca-cuda`, pushed (`push14_latest.log` `PUSH EXIT: 0`, manifest-only, layers already on Hub). `:9.0.2` tag = 9.0.2 release build (kept on Hub).
 - **Downstream protection — uncommitted local edits in user's repos**: fass `docker/Dockerfile:94` + `docker/Dockerfile.cython:91` + fassthon `docker/Dockerfile:94` pin `FROM boris271142/ffmpeg-sm_75_120:9.0.2` (was `:latest`); fass + fassthon `docker/ffmpeg/Makefile` comments → `:9.0.2`. Reason: git-master image has **no `rist://`** (build_ffmpeg_git.sh has no `--enable-librist`), fass/fassthon depend on RIST. Stale docs flagged, NOT yet fixed: `fass/docker/ffmpeg/COMPILING.md` (":latest ships the rist:// protocol") and the "base = 9.0.2" lines that were true via `:latest` but now only via the pin.
-- **User 2026-11-27 (mid-retag): "ok, you will have to add rist support later"** → TODO: add librist (0.2.20, as the 9.0.2 sm_75_120 build does) to `build/build_ffmpeg_git.sh`, rebuild + parity re-check + re-retag `:latest`, then un-pin fass/fassthon if desired.
+- **User 2026-11-27 (mid-retag): "ok, you will have to add rist support later"** → DONE, see below.
+- **build15 DONE** (`BUILD EXIT: 0`): RIST (librist 0.2.20) + full CUDA `build_libvmaf()` ported into `build/`. **Gap found**: the CUDA-libvmaf ffmpeg hard-links `libcuda.so.1` → wouldn't boot GPU-less (build14 could — CPU libvmaf).
+- **build16 DONE** (`BUILD EXIT: 0`): final-stage compat-driver bundle ported verbatim from `sm_75_120/Dockerfile` → boots GPU-less like `:9.0.2`.
+- **build16 verification 8/8**: GPU-less boot; `-filters` = libvmaf, libvmaf_cuda, vca, vca_cuda; `rist` in `-protocols`; `--enable-librist` in configure; **RIST round-trip 235f / 7.83 s** (== 9.0.2 baseline; single-container host-net loopback, receiver first); **libvmaf_cuda GPU smoke** VMAF 99.74 identical / 0.00 different inputs (embedded `version=vmaf_v0.6.1` model; file-path `model=` form fails to parse); **12/12 CSV parity bit-exact** (`parity16.log`). Second validation: direct P10 re-run outside harness + VMAF discrimination.
+- **PUBLISHED**: `:git-vca-cuda` pushed + `:latest` retagged to build16 (`push16.log`). Rollback: old build still local as dangling `ac664f6ed93c` (re-pushable by ID).
+- **Git round (2026-11-27)**: fass pin committed+pushed `cd9758b` (3 files); fassthon pin committed `645427b`, **left unpushed** (main diverged from its local origin `/dd2/andrei/fass`; no force); sm_75_120 `7463ba6` + RIST/libvmaf README update **pushed** to GitHub.
 
 ## Next steps
-1. **RIST for the git-master build** (user: "you will have to add rist support later") — librist build step in `build/build_ffmpeg_git.sh`, rebuild `:git-vca-cuda`, re-verify (12-case parity + `-protocols | grep rist`), re-push + `:latest` retag; afterwards fass/fassthon pins can relax back to `:latest`.
-2. Open for user: commit changes locally in `/dd2/andrei/ffmpeg-docker` (repo has no remote)? Commit the 5 pin edits in fass + fassthon (their repos' commit/push rules apply — only on user's word)?
-3. Stale fass docs (COMPILING.md ":latest ships rist", Dockerfile header "base = 9.0.2" comments) — fix when user commits the pins.
-4. Mycelium: milestone memory corrected (#611 superseded — retag DONE, RIST follow-up noted).
+1. **DONE (2026-11-27)**: RIST + CUDA libvmaf port (build15/16), verification 8/8, `:git-vca-cuda` + `:latest` pushed, sm_75_120 README updated+pushed, fass/fassthon pins committed (fassthon unpushed — diverged), outer repo committed, /savework, `sn.sh` once (user: "after you finish it all run sn.sh !").
+2. User's call: fass/fassthon pins can relax back to `:latest` (git-master image ships `rist://` again); fassthon main diverged from its local origin (a push would be non-FF — left alone).
+3. fass stale docs: `COMPILING.md` ":latest ships the rist:// protocol" is TRUE again after the retag; pins deliberately kept at `:9.0.2` (deployment base = user's call).
