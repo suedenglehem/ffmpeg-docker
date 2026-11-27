@@ -13,3 +13,4 @@
 # compiled dev artifacts in vca_cuda/dev (rebuild from fuzz.cu sources)
 vca_cuda/dev/fuzz
 vca_cuda/dev/*.o
+__pycache__/
