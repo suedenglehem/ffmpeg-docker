@@ -1,0 +1,15 @@
+# build / test / push logs
+*.log
+
+# session resume artifact
+.resume
+
+# third-party clone (jrottenberg/ffmpeg) — re-clone from GitHub
+/ffmpeg/
+
+# scratch: reference clones (tmp/VCA-FFmpeg, tmp/ffsrc), captures
+/tmp/
+
+# compiled dev artifacts in vca_cuda/dev (rebuild from fuzz.cu sources)
+vca_cuda/dev/fuzz
+vca_cuda/dev/*.o
