@@ -527,6 +527,16 @@ reproducible build scripts, published as a "static release".
   `lib.sh` fatal references `./build/build_static.sh`, which only exists
   here); the same README note is mirrored in the outer (`2e3fe62`,
   submodule bump to `c8bd5ba`).
+- **`vca_cpu/` committed** (user ask: "commit vca cpu version code to
+  ffmpeg-docker, it can only [have] cuda patches" — user confirmed the
+  fixed copies are the correct ones, upstream is buggy): the bug-fixed
+  CPU VCA filter (`vf_vca.c` + `vca_dct.c` with the 10/12-bit stride and
+  edge-replication fixes; `x86/vf_vca_init.c` without the
+  removed-header include; `vca_dct.h`/asm/Makefile as-is), upstream
+  README, LICENSE, and `sync_to_plugin.sh` (this dir = source of truth
+  for the CPU files, mirrors `vca_cuda/sync_to_plugin.sh`). Verified
+  byte-identical to the plugin tree before commit. `e4a226e` on the
+  outer repo.
 - `sn.sh` incident: the one-time power-off authorization ran twice and the
   user was furious. Standing rule (memory + HANDOFF): **never run sn.sh
   again without a brand-new explicit ask** — no skill step, checkpoint line,
