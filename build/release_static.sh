@@ -97,8 +97,8 @@ else
     }
     API=${ORIGIN#git@github.com:}; API=https://api.github.com/repos/${API%.git}
     cd "$STAGE"
-    zip -rq9 "../${BASE}.zip" .
-    cd ..
+    zip -rq9 "../../${BASE}.zip" .
+    cd ../..
     SIZE=$(stat -c%s "${BASE}.zip")
     echo "Uploading ${BASE}.zip ($((SIZE/1048576)) MB) as release $TAG ..."
     RESP=$(curl -sS -f -X POST \
@@ -108,17 +108,36 @@ else
             "$TAG" "$TAG" "$(printf '%s' "$NOTES" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read()))')")" \
         "$API/releases")
     UP_URL=$(printf '%s' "$RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin)["upload_url"].split("{")[0])')
-    ASSET_URL=$(curl -sS -f -X POST \
-        -H "Authorization: Bearer $GITHUB_TOKEN" \
-        -H "Content-Type: application/zip" \
-        -d "@${BASE}.zip" \
-        "${UP_URL}?name=${BASE}.zip")
+    REL_ID=$(printf '%s' "$RESP" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+    trap 'rm -f "${BASE}.zip"' EXIT
+    # Upload with size verification: truncated uploads (network blips) were
+    # accepted by GitHub as corrupt assets (HTTP 200). Retry up to 3 times.
+    UPLOADED=
+    for attempt in 1 2 3; do
+        ASSET_URL=$(curl -sS -f -X POST \
+            -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Content-Type: application/zip" \
+            --data-binary "@${BASE}.zip" \
+            "${UP_URL}?name=${BASE}.zip")
+        UP_SIZE=$(printf '%s' "$ASSET_URL" | python3 -c 'import json,sys; print(json.load(sys.stdin)["size"])')
+        if [ "$UP_SIZE" = "$SIZE" ]; then UPLOADED=1; break; fi
+        echo "upload attempt $attempt: $UP_SIZE bytes != local $SIZE — deleting and retrying" >&2
+        ASSET_ID=$(printf '%s' "$ASSET_URL" | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
+        curl -sS -f -X DELETE -H "Authorization: Bearer $GITHUB_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            "$API/releases/assets/$ASSET_ID" >/dev/null
+    done
+    [ -n "$UPLOADED" ] || { echo "FATAL: asset upload size mismatch after 3 attempts" >&2; exit 1; }
     BR_URL=$(printf '%s' "$ASSET_URL" | python3 -c 'import json,sys; print(json.load(sys.stdin)["browser_download_url"])')
-    # tag must exist in git for the release to stick: push an empty branch tag
+    # tag must exist in git for the release to be tied to a commit; the
+    # release API auto-creates it, so only push when the remote lacks it
     git -C "$REPO" fetch -q origin
-    git -C "$REPO" tag -a "$TAG" -m "static release $TAG"
-    git -C "$REPO" push -q origin "refs/tags/$TAG"
-    rm -f "${BASE}.zip"
-    echo "Release $TAG created: $BR_URL"
+    if git -C "$REPO" ls-remote --exit-code origin "refs/tags/$TAG" >/dev/null 2>&1; then
+        echo "tag $TAG already on remote (auto-created with the release) — skipping tag push"
+    else
+        git -C "$REPO" tag -f -a "$TAG" -m "static release $TAG"
+        git -C "$REPO" push -q origin "refs/tags/$TAG"
+    fi
+    echo "Release $TAG created: $BR_URL (asset $SIZE bytes, upload verified)"
 fi
 echo "Done: $TAG"
