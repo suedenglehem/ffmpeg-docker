@@ -403,33 +403,55 @@ reproducible build scripts, published as a "static release".
   `release_static.sh` takes the GitHub release-asset branch (needs the
   user's fine-grained PAT — the first token pasted returned **401 Bad
   credentials**, awaiting a fresh copy; env-only, never stored).
-  `verify_static.sh` full suite (bg, /tmp/staticverify2.log): 17+ PASS
-  incl. VCA CPU/GPU bit-exact parity vs the docker-image refs +
-  libvmaf_cuda embedded AND staged model (identity VMAF=97.815733 —
-  staged syntax is `model=path=X`, not `model:path=X`; the `model` option
-  value is itself a key=value string) + h264_nvenc; RIST + transcode
-  smokes last. **examples/** added (user ask, release + docker variants
-  each): `lib.sh` (variant dispatch, GPU pinned to the 3080 Ti by UUID,
-  bare-metal `LD_LIBRARY_PATH` driver export for the release) +
-  `01-vca.sh` (CPU/GPU bit-exact), `02-vmaf.sh` (identity/degraded/
-  staged-model), `03-nvenc.sh` (h264/hevc_nvenc + h264_cuvid),
-  `04-cuda-filters.sh` (hwupload+scale+transpose+pad_cuda chain),
-  `05-hdr.sh` (hevc_nvenc HDR10 p010le → zscale/tonemap SDR) +
-  `run-all.sh [release|docker]`. **AV1+SCTE-35 deferred by the user**
-  ("job to do much more later") — noted in examples/README.md. Then:
-  suite green → run-all green → PAT → release (static-v1) → local commit.
+  `verify_static.sh` suite: **17/17 non-RIST checks PASS** (VCA CPU/GPU
+  bit-exact parity vs the docker-image refs + libvmaf_cuda embedded AND
+  staged model, identity VMAF=97.815733 — staged syntax is `model=path=X`,
+  not `model:path=X`; the `model` option value is itself a key=value
+  string + h264_nvenc + staticness/features). The **RIST loopback check
+  HANGS**: client `ffmpeg -i rist://127.0.0.1:1985 -t 2` blocked 22+ min
+  in futex wait while the sender process was already dead — suspected
+  recipe race: the RIST *sender* is the RIST **client** role (connects to
+  the port) and the recipe starts it before the receiver (server role,
+  binds 1985); if static librist doesn't retry, the sender exits and the
+  receiver waits forever. Testing then PAUSED by the user ("stop testing
+  for now, commit and push"). Also fixed before commit: `02-vmaf.sh`'s
+  staged-model line had the broken `model:path=` syntax (now `model=path=`).
+  **examples/** (user ask, release + docker variants each): `lib.sh`
+  (variant dispatch, GPU pinned to the 3080 Ti by UUID, bare-metal
+  `LD_LIBRARY_PATH` driver export for the release) + `01-vca.sh`
+  (CPU/GPU bit-exact), `02-vmaf.sh` (identity/degraded/staged-model),
+  `03-nvenc.sh` (h264/hevc_nvenc + h264_cuvid), `04-cuda-filters.sh`
+  (hwupload+scale+transpose+pad_cuda chain), `05-hdr.sh` (hevc_nvenc
+  HDR10 p010le → zscale/tonemap SDR) + `run-all.sh [release|docker]`.
+  **AV1+SCTE-35 deferred by the user** ("job to do much more later") —
+  noted in examples/README.md.
+- **Committed (2026-11-28, `297f0b1`, LOCAL ONLY)**: the whole static
+  build script chain + `examples/` + parity-refs backup + docs to the
+  outer repo (which has **NO remote** — nothing to push; the sm_75_120
+  GitHub release repo is clean). Working tree clean. `build/static/`
+  stays gitignored (it is the release artifact).
 
 ## Next unfinished task
 
-(the static build above is the active work; when it lands, the open notes
-for the user remain:)
-
-1. fass/fassthon `:9.0.2` pins can now relax back to `:latest` (the
+1. **Static release (BLOCKED on PAT)**: fresh fine-grained PAT (repo
+   `suedenglehem/jrottenberg-ffmpeg-sm_75_120`, Contents read+write — the
+   first pasted one returned **401 Bad credentials**; env-only, never
+   stored) → `GITHUB_TOKEN=... ./build/release_static.sh` (zip asset
+   `ffmpeg-static-x86_64-linux-gnu.zip`, release static-v1).
+2. **Resume testing (paused by user)**: fix `verify_static.sh`'s RIST
+   loopback recipe (start the receiver before the sender), re-run the
+   suite tail (RIST + 4 transcode smokes); then `examples/run-all.sh
+   release` + `docker` to green. Harness-side note: from my own command
+   tree, `LD_*` vars don't reach the staged binary (a harness artifact,
+   NOT the user's system — user's shell works fine); workaround for
+   harness-side GPU runs = scratch stage (hardlinked binary + `lib/`
+   symlinks + host `libcuda.so.1` symlink), see HANDOFF.md 2026-11-28.
+3. fass/fassthon `:9.0.2` pins can now relax back to `:latest` (the
    git-master image ships `rist://` again). Left at `:9.0.2`
    deliberately — changing the deployment base is a user call.
-2. fassthon pin commit `645427b` is UNPUSHED: its main diverged from its
+4. fassthon pin commit `645427b` is UNPUSHED: its main diverged from its
    local origin `/dd2/andrei/fass`; no force per standing rule.
-3. fass `docker/ffmpeg/COMPILING.md` line ":latest ships the rist://
+5. fass `docker/ffmpeg/COMPILING.md` line ":latest ships the rist://
    protocol" is true again after the retag.
 
 ## Known problems
