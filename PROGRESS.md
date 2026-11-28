@@ -516,12 +516,17 @@ reproducible build scripts, published as a "static release".
   so `sm_75_120/` resolves as a submodule of
   `suedenglehem/jrottenberg-ffmpeg-sm_75_120`.
 - **Examples are ALSO in the sm_75_120 repo** (user's call, 2026-11-28):
-  committed `234cbfa` to `suedenglehem/jrottenberg-ffmpeg-sm_75_120` — the
-  canonical published location (the static-v1 zip is a release of that
-  repo, so `examples/README.md` there points the `release` variant at the
-  release zip / `STAGE=` override). The outer `examples/` stays as the
-  dev/test bench (its `lib.sh` fatal references `./build/build_static.sh`,
-  which only exists here).
+  committed `234cbfa`, then `c8bd5ba` (examples/README gains a
+  "Why both `ex-*` and `0*`?" section — demo vs assertion split; user
+  asked why the two sets look doubled) to
+  `suedenglehem/jrottenberg-ffmpeg-sm_75_120` — the canonical published
+  location (the static-v1 zip is a release of that repo, so
+  `examples/README.md` there points the `release` variant at the release
+  zip / `STAGE=` override; smoke-tested from the new location, both
+  variants). The outer `examples/` stays as the dev/test bench (its
+  `lib.sh` fatal references `./build/build_static.sh`, which only exists
+  here); the same README note is mirrored in the outer (`2e3fe62`,
+  submodule bump to `c8bd5ba`).
 - `sn.sh` incident: the one-time power-off authorization ran twice and the
   user was furious. Standing rule (memory + HANDOFF): **never run sn.sh
   again without a brand-new explicit ask** — no skill step, checkpoint line,
