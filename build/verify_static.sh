@@ -31,7 +31,10 @@ WITH_GPU=1
 export LD_LIBRARY_PATH=/usr/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
 
 [ -x "$STAGE/ffmpeg" ] || { echo "FATAL: $STAGE/ffmpeg missing — run ./build/build_static.sh first" >&2; exit 2; }
-FF="$STAGE/ffmpeg"
+# FF can be pointed at a scratch stage (hardlinked binary + lib/ symlinks
+# with the host libcuda.so.1) when the host driver differs from the staged
+# compat driver and LD_LIBRARY_PATH is unavailable to the loader.
+FF=${FF:-$STAGE/ffmpeg}
 TMP=$(mktemp -d /tmp/staticverify.XXXXXX)
 trap 'rm -rf "$TMP"' EXIT
 
@@ -158,17 +161,31 @@ if [ "$WITH_GPU" = 1 ]; then
 fi
 
 # --- 6. RIST loopback round-trip (CPU, IP URL — static glibc has no DNS) ------
+# URL roles (librist udpsocket_parse_url): the SENDER (ffmpeg output) must
+# LISTEN — URL with the @ prefix binds the port (rist://@host:port); the
+# RECEIVER (ffmpeg input) CONNECTS (rist://host:port) and retries its
+# handshake until the listener is up. Both sides without @ are "connect"
+# mode and can never find each other (deadlock — the pre-fix recipe).
+# Start the receiver first: when the sender then starts, it streams from
+# frame 0 (IDR first), so the receiver gets a clean stream start instead
+# of a mid-GOP join (undecodable h264, "non-existing PPS").
 if [ -f "$REF/input.mp4" ]; then
-    "$FF" -hide_banner -loglevel error -re -stream_loop 5 -i "$REF/input.mp4" \
-        -c:v libx264 -preset ultrafast -f mpegts "rist://127.0.0.1:1985" 2>/dev/null &
-    SENDER=$!
+    timeout 25 "$FF" -hide_banner -loglevel error -i "rist://127.0.0.1:1985" -t 2 -f null - 2>"$TMP/rist.err" &
+    RECEIVER=$!
     sleep 2
-    if "$FF" -hide_banner -loglevel error -i "rist://127.0.0.1:1985" -t 2 -f null - 2>"$TMP/rist.err"; then
+    timeout 30 "$FF" -hide_banner -loglevel error -re -stream_loop 5 -i "$REF/input.mp4" \
+        -c:v libx264 -preset ultrafast -f mpegts "rist://@127.0.0.1:1985" 2>/dev/null &
+    SENDER=$!
+    # the receiver exits by itself after -t 2 once data flows; timeout 25
+    # caps the wait so a broken RIST path fails the check instead of
+    # hanging the suite
+    if wait "$RECEIVER" 2>/dev/null; then
         ok "RIST loopback round-trip"
     else
         bad "RIST loopback"; tail -5 "$TMP/rist.err" 2>/dev/null | sed 's/^/      /'
     fi
-    kill "$SENDER" 2>/dev/null; wait "$SENDER" 2>/dev/null
+    kill "$SENDER" "$RECEIVER" 2>/dev/null
+    wait "$SENDER" 2>/dev/null; wait "$RECEIVER" 2>/dev/null
 fi
 
 # --- 7. codec transcode smokes (CPU) ------------------------------------------
@@ -176,9 +193,12 @@ if [ -f "$REF/input.mp4" ]; then
     check bash -c "$FF -hide_banner -loglevel error -i '$REF/input.mp4' -t 1 -c:v libx264 -f null -" "x264 transcode"
     check bash -c "$FF -hide_banner -loglevel error -i '$REF/input.mp4' -t 1 -c:v libx265 -preset ultrafast -f null -" "x265 transcode"
     check bash -c "$FF -hide_banner -loglevel error -i '$REF/input.mp4' -t 1 -c:v libsvtav1 -preset 8 -f null -" "svtav1 encode"
-    # aom encode -> av1 file -> dav1d decode
-    if "$FF" -hide_banner -loglevel error -i "$REF/input.mp4" -t 1 -c:v libaom-av1 -f av1 "$TMP/t.av1" \
-        && "$FF" -hide_banner -loglevel error -i "$TMP/t.av1" -c:v libdav1d -f null -; then
+    # aom encode -> av1 in matroska -> dav1d decode (the raw av1 muxer is
+    # not built in either this binary or the reference image; no -c:v on
+    # the decode — it would select an *encoder*; the null output lets
+    # libdav1d be picked by codec negotiation, as -loglevel verbose shows)
+    if "$FF" -hide_banner -loglevel error -i "$REF/input.mp4" -t 1 -c:v libaom-av1 -f matroska "$TMP/t.mkv" \
+        && "$FF" -hide_banner -loglevel error -i "$TMP/t.mkv" -f null -; then
         ok "aom encode -> dav1d decode"
     else
         bad "aom->dav1d round-trip"

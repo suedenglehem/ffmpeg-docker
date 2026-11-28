@@ -17,3 +17,6 @@ __pycache__/
 
 # static release staging (rebuild: ./build/build_static.sh)
 build/static/
+
+# harness scratch stage (host-driver libcuda; rebuilt ad hoc)
+build/static-harness/

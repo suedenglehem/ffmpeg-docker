@@ -21,7 +21,7 @@ else
 fi
 
 ff -hide_banner -loglevel error -i "$W/hdr10.mp4" \
-    -vf "zscale=t=linear:npl=100,tonemap=tonemap=hable:desat=0,zscale=t=709:m=709:r=tv:d=tv,format=yuv420p" \
+    -vf "zscale=t=linear:npl=100,tonemap=tonemap=hable:desat=0,zscale=t=709:m=709:r=tv,format=yuv420p" \
     -c:v libx264 -preset veryfast "$W/sdr.mp4" \
     && ok "HDR->SDR tone-map transcode (zscale/tonemap)" || bad "HDR->SDR transcode"
 if info "$W/sdr.mp4" | grep -qE "smpte170m|bt709"; then

@@ -407,14 +407,10 @@ reproducible build scripts, published as a "static release".
   bit-exact parity vs the docker-image refs + libvmaf_cuda embedded AND
   staged model, identity VMAF=97.815733 — staged syntax is `model=path=X`,
   not `model:path=X`; the `model` option value is itself a key=value
-  string + h264_nvenc + staticness/features). The **RIST loopback check
-  HANGS**: client `ffmpeg -i rist://127.0.0.1:1985 -t 2` blocked 22+ min
-  in futex wait while the sender process was already dead — suspected
-  recipe race: the RIST *sender* is the RIST **client** role (connects to
-  the port) and the recipe starts it before the receiver (server role,
-  binds 1985); if static librist doesn't retry, the sender exits and the
-  receiver waits forever. Testing then PAUSED by the user ("stop testing
-  for now, commit and push"). Also fixed before commit: `02-vmaf.sh`'s
+  string + h264_nvenc + staticness/features). The **RIST loopback check HANGS — root-caused and fixed later (see the
+  Done section below): both URL sides lacked librist's `@` listen prefix
+  → both peers in "connect" mode → silent deadlock.** Testing then
+  PAUSED by the user ("stop testing for now, commit and push"). Also fixed before commit: `02-vmaf.sh`'s
   staged-model line had the broken `model:path=` syntax (now `model=path=`).
   **examples/** (user ask, release + docker variants each): `lib.sh`
   (variant dispatch, GPU pinned to the 3080 Ti by UUID, bare-metal
@@ -430,6 +426,51 @@ reproducible build scripts, published as a "static release".
   outer repo (which has **NO remote** — nothing to push; the sm_75_120
   GitHub release repo is clean). Working tree clean. `build/static/`
   stays gitignored (it is the release artifact).
+
+## Done (static-build testing completed, 2026-11-28)
+
+- **RIST root cause — NOT a start-order race**: librist's URL syntax
+  picks the role (`udpsocket_parse_url`): `rist://@host:port` (the `@`
+  prefix) BINDS the port (listening mode); no `@` = "connect" role = a
+  bare unconnected UDP socket that `sendto()`s and retries its handshake.
+  The pre-fix recipe had NEITHER side with `@` → both "connect" → they
+  can never find each other (silent deadlock: no sockets, no errors,
+  sender sendtos into the void). Fix (`verify_static.sh` §6): output/
+  sender = `rist://@127.0.0.1:1985` (listener), input/receiver =
+  `rist://127.0.0.1:1985`, and the RECEIVER is started first — its
+  handshake retries until the listener is up, so when the sender starts
+  it streams from frame 0 (IDR first) and the receiver gets a clean
+  start (sender-first instead = mid-GOP join → undecodable h264,
+  "non-existing PPS 0 referenced"). FFmpeg's `libavformat/librist.c`
+  (renamed from `rist.c` on master) derives the role from the URL alone:
+  WRITE → `rist_sender_create`, READ → `rist_receiver_create`.
+- **`verify_static.sh` suite: 22/22 PASS, exit 0** (staticness gates, 9
+  feature checks, vca CPU+GPU bit-exact vs the docker-image refs,
+  libvmaf_cuda embedded AND staged model, identity VMAF=97.815733,
+  h264_nvenc, RIST loopback, 4 codec smokes). Two more recipe bugs fixed
+  en route: aom→dav1d round-trip needs `-f matroska` (the raw `av1` muxer
+  exists in neither this binary nor the reference image), and NO `-c:v`
+  on a decode-only `-f null -` pass (`-c:v` selects an *encoder*; codec
+  negotiation then picks libdav1d).
+- **examples: 19/19 PASS in BOTH variants** (`run-all.sh release` AND
+  `run-all.sh docker` → `ALL EXAMPLES PASSED`, exit 0). Fixes en route:
+  `05-hdr.sh` dropped the invalid `zscale ... :d=tv` (`d` is the
+  DESCALER — none/bilinear/bicubic/splineN — not a transfer; transfer is
+  `t=`); `lib.sh`'s bare-metal driver override pointed at
+  `/usr/lib/x86-64-linux-gnu` (dash typo — that dir doesn't exist) →
+  `/lib/x86-64-linux-gnu`; `lib.sh` gained `$WH` = the test dir as seen
+  by the HOST (always `$TMP`; `$W` is ffmpeg's view: `$TMP` release,
+  `/w` docker) and `01-vca.sh`'s post-run file checks (`[ -s ]`, `cmp`,
+  `head`) now use `$WH` — in the docker variant they previously ran on
+  the host against container paths (`cmp: /w/...: No such file`).
+- **sm_75_120 README cross-checked against the repo**: the
+  `../build/...` + `../examples/` references describe the real workspace
+  layout (the public repo sits next to `build/` and `examples/`); every
+  file the README names exists. No changes needed — repo clean at
+  `0747eae`, nothing to push.
+- **Final test record (2026-11-28)**: verify suite 22/22; examples
+  19/19 both variants; static-v1 release live (zip 56,385,033 B,
+  194/194 SHA256SUMS). All green.
 
 ## Next unfinished task
 
@@ -447,14 +488,11 @@ reproducible build scripts, published as a "static release".
    (c) asset delete endpoint is `/releases/assets/{id}`.
    Future rebuilds: `GITHUB_TOKEN=... ./build/release_static.sh`
    (auto static-v2, idempotent per tag).
-2. **Resume testing (paused by user)**: fix `verify_static.sh`'s RIST
-   loopback recipe (start the receiver before the sender), re-run the
-   suite tail (RIST + 4 transcode smokes); then `examples/run-all.sh
-   release` + `docker` to green. Harness-side note: from my own command
-   tree, `LD_*` vars don't reach the staged binary (a harness artifact,
-   NOT the user's system — user's shell works fine); workaround for
-   harness-side GPU runs = scratch stage (hardlinked binary + `lib/`
-   symlinks + host `libcuda.so.1` symlink), see HANDOFF.md 2026-11-28.
+2. **Testing COMPLETE (2026-11-28)**: RIST root-caused + fixed (see the
+   Done section above); verify suite **22/22**; examples **19/19 in both
+   variants**. The harness-side scratch stage (`build/static-harness/`,
+   gitignored) remains as a fallback for my command tree (LD_* anomaly),
+   not needed for the user's shell.
 3. fass/fassthon `:9.0.2` pins can now relax back to `:latest` (the
    git-master image ships `rist://` again). Left at `:9.0.2`
    deliberately — changing the deployment base is a user call.

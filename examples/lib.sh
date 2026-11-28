@@ -13,16 +13,19 @@
 #   release — run the staged static binary (build/static/ffmpeg)
 #   docker  — run the boris271142/ffmpeg-sm_75_120 image
 # $W: the test-file directory as seen by ffmpeg ($TMP locally, /w in docker).
+# $WH: the same directory as seen from the HOST (always $TMP) — use $WH in
+# post-run file checks ([ -s ], cmp, head, ...) which run on the host.
 
 set -u
 
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-STAGE="$REPO_ROOT/build/static"
+STAGE=${STAGE:-$REPO_ROOT/build/static}
 IMAGE=${FFMPEG_IMAGE:-boris271142/ffmpeg-sm_75_120:latest}
 # The RTX 3080 Ti — this machine's ffmpeg GPU. Host rule: pin by UUID,
 # never by device ordinal (the 3090s run other tenants).
 GPU_UUID=${GPU_UUID:-GPU-4fccb0bc-ead6-3306-6d15-b1d1cb6f8f9c}
 TMP=$(mktemp -d /tmp/ffxmp.XXXXXX)
+WH=$TMP
 trap 'rm -rf "$TMP"' EXIT
 
 pass=0; fail=0
@@ -56,7 +59,7 @@ else
     # selection"). No-op inside a container.
     [ -x "$STAGE/ffmpeg" ] || { echo "FATAL: $STAGE/ffmpeg missing — run ./build/build_static.sh first" >&2; exit 2; }
     W=$TMP
-    export LD_LIBRARY_PATH=/usr/lib/x86-64-linux-gnu${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
+    export LD_LIBRARY_PATH=/lib/x86_64-linux-gnu${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}
     ff() { CUDA_VISIBLE_DEVICES="$GPU_UUID" "$STAGE/ffmpeg" "$@"; }
     info() { "$STAGE/ffmpeg" -hide_banner -i "$1" 2>&1 | sed -n 's/^[[:space:]]*//; /^Stream #/p'; }
 fi
