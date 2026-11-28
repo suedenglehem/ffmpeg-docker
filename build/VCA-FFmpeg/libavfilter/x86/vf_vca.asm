@@ -174,9 +174,25 @@ const trans8_shuf,          times  1 dd   0,   4,   1,   5,   2,   6,   3,   7
 ; x86util names map to libavcodec's ff_pd_* symbols, which are no longer
 ; visible when linking the shared libavfilter (version script hides ff_*).
 ; Define them in the local const pool like pd_4/pd_8 above — identical values.
-const pd_16,                times  4 dd 16
-const pd_32,                times  4 dd 32
-const pd_64,                times  4 dd 64
+;
+; Renamed vca_pd_* (2026-11-27, static single-exe build): current FFmpeg
+; master defines ff_pd_16/32/64 itself (libavcodec/x86/constants.c), and a
+; hidden-visibility duplicate is STILL a multiple-definition at a static
+; link — ld merges every object into one executable; hidden only controls
+; dynamic interposition, which is why the shared build was fine. vca_pd_*
+; stays private to this file (the const macro keeps it hidden) and holds
+; identical values, so both the shared and the static link resolve locally.
+const vca_pd_16,            times  4 dd 16
+const vca_pd_32,            times  4 dd 32
+const vca_pd_64,            times  4 dd 64
+; xdefine aliases so old-style references still bind to the renamed consts —
+; including the token-pasted `[pd_ %+ DCT8_ROUND1]` loads (DCT8_ROUND1 = 32
+; for 12-bit, which needs the alias; the 8/10-bit values 2/8 and DCT8_ROUND2
+; = 256 paste to the un-renamed pd_2/pd_8/pd_256 above). yasm applies
+; xdefine substitution to the %-joined token.
+%xdefine pd_16 vca_pd_16
+%xdefine pd_32 vca_pd_32
+%xdefine pd_64 vca_pd_64
 
 %macro DCT_CONSTS 1
 %if %1 == 12
@@ -432,11 +448,11 @@ INIT_YMM avx2
 %if %1 == 12
 cglobal dct16_12bit, 3, 9, 16, 0-16*mmsize
     %define         DCT_SHIFT          7
-    vbroadcasti128  m9,                [pd_64]
+    vbroadcasti128  m9,                [vca_pd_64]
 %elif %1 == 10
 cglobal dct16_10bit, 3, 9, 16, 0-16*mmsize
     %define         DCT_SHIFT          5
-    vbroadcasti128  m9,                [pd_16]
+    vbroadcasti128  m9,                [vca_pd_16]
 %elif %1 == 8
 cglobal dct16_8bit, 3, 9, 16, 0-16*mmsize
     %define         DCT_SHIFT          3
@@ -667,7 +683,7 @@ cglobal dct32_12bit, 3, 9, 16, 0-64*mmsize
 %elif %1 == 10
 cglobal dct32_10bit, 3, 9, 16, 0-64*mmsize
     %define         DCT_SHIFT          6
-    vpbroadcastq    m9,                [pd_32]
+    vpbroadcastq    m9,                [vca_pd_32]
 %elif %1 == 8
 cglobal dct32_8bit, 3, 9, 16, 0-64*mmsize
     %define         DCT_SHIFT          4

@@ -297,14 +297,132 @@ compat-driver bundle, on top of git master + VCA/vca_cuda.
   image `ac664f6ed93c` (re-pushable by ID).
 - Git: fass pin committed+pushed `cd9758b` (3 files); fassthon pin
   committed `645427b`, push left (diverged local origin); sm_75_120
-  retag README `7463ba6` pushed + this README update (section 6 now
-  "…+ RIST + CUDA libvmaf", -version block gains `--enable-librist`,
-  verify section gains the rist line) committed in the nested repo.
+  retag README `7463ba6` pushed + this README update pushed as
+  `4976a60`; outer repo `7e8e3aa` (port + docs + gitlink) + `e9cfc25`
+  (__pycache__ gitignore) — local only (no remote).
+
+## Done (Docker Hub repository overviews, 2026-11-27)
+
+The static Hub "Repository overview" (`full_description`) was stale from the
+pre-VCA era — `docker push` never updates it. Updated BOTH server-side via
+the Hub v2 API (user is SSH-only, no browser; the web-login flow is walled
+by an Arkose bot challenge, so the API is the only route): the raw PAT is
+401 as a bearer — mint a short-lived JWT first (`POST /v2/auth/token/` with
+`{identifier, secret: PAT}`), then `PATCH /v2/repositories/...` (recipe now
+in the `dockerhub` skill).
+- `boris271142/ffmpeg-sm_75_120`: 3653 → 4765 chars — `:latest` = git
+  master + VCA/vca_cuda + RIST + CUDA libvmaf, `:9.0.2` tag, all 6 deltas vs
+  jrottenberg, the sm_52-PTX/fatbin + compat-driver notes, Verify block.
+  New short description: "ffmpeg sm_75_120: git master + VCA/vca_cuda +
+  RIST + CUDA libvmaf".
+- `boris271142/fass`: 492 → 700 chars — base pinned at `:9.0.2` (CUDA
+  libvmaf + rist), `:latest` = git-master variant with VCA, fass +
+  fass-cython source links. Short description unchanged ("ffmpeg assistant").
+Verified by re-fetching both via the API (lengths + first lines match).
+User-provided fresh PAT saved at `/dd2/andrei/claude/dhub.txt` (600);
+canonical overview copies in the dockerhub skill's `references/` synced.
+
+## In progress (static build, 2026-11-27)
+
+Goal: a single self-contained `ffmpeg` binary with the SAME feature set as
+`boris271142/ffmpeg-sm_75_120:latest` (ffmpeg git master + VCA/vca_cuda +
+RIST + SRT + CUDA libvmaf + whisper + full codecs) → `./build/static/`,
+reproducible build scripts, published as a "static release".
+
+- **Linking model**: static against ALL third-party libs; dynamic ONLY
+  against the glibc family (libc/libm/libdl/librt/libpthread) +
+  libstdc++/libgcc_s + `libcuda.so.1` (staged `lib/` + `$ORIGIN/lib`
+  RUNPATH). `-static` is impossible with the NVIDIA driver (.so-only on
+  Linux — `ld` refuses a .so as symbol provider under -static).
+- **Scripts** (`build/`): `static.Dockerfile`, `build_static.sh` (host
+  driver), `build_static_libs.sh` (+ `_rist`/`_rist2`), `build_static_libs_late.sh`
+  (unibreak/zmq 4.3.5/udfread source builds + pc patches + 35-module
+  closure verify + whisper link-test), `build_static_pcs.sh` (shadow pc
+  tree pinning every `-l` to an explicit `.a` path), `build_ffmpeg2.sh`
+  (static configure + post-link NEEDED/RUNPATH gates), `stage_static.sh`,
+  `verify_static.sh`, `release_static.sh`, `static-README.md`.
+- **Iteration state**: build #14 reached the final exe link for the first
+  time (make ~80 s on -j32) and failed on a real landmine (VCA asm vs new
+  `ff_pd_*` constants → renamed `vca_pd_*` in the repo asm, both builds
+  benefit). 6 probe iterations against the `fflate:latest` layer-state
+  image then found/fixed, in order: (9) false pass — ~53 NEEDED distro
+  .so's → shadow pcs + post-link gates; (10) configure `test_ld` moved
+  only `-l*|*.so` after the test object → `*.a` glob patch; (11) my own
+  comment inside a backslash continuation truncated the configure argv →
+  comment moved + argv-echo guard; (12) glibc 2.39 static `libm.a` is
+  broken in hybrid links (ifunc resolvers need the glibc-internal
+  `_dl_x86_cpu_features`, absent from dynamic libc.so.6) → m/dl/rt/
+  pthread link dynamically (stub .so's, glibc-family NEEDED allowed) +
+  `add_extralibs` PREPEND ordering fix (z before png16 in the argv);
+  (13) apt's `libzmq.a` is a full PGM+GSSAPI build with no static
+  krb5/pgm on noble — the shadow pcs' pin missed our clean source-built
+  zmq because CMake pcs say `-L${libdir}` (a pc-variable invisible to a
+  literal `-L` scan) → pcs now resolve each pc's OWN libdir and search it
+  first (+ regression spot-check on libzmq); (14/15) FFmpeg master defines
+  global `ff_pd_16/32/64` in `libavcodec/x86/constants.c`, colliding with
+  VCA's hidden asm consts in the single-exe static link → renamed VCA's
+  to `vca_pd_*`; then libbluray.a's global `dec_init` vs
+  `fftools/ffmpeg_dec.c`'s → renamed the fftools side to
+  `ffmpeg_dec_init` (probe 15 = FIRST EVER SUCCESSFUL STATIC EXE LINK,
+  ELF pie + RUNPATH `$ORIGIN/lib`); (16) the post-link NEEDED gate caught
+  4 stragglers (libatomic/libbz2/liblzma/libxvidcore .so's) — all four
+  are BARE `-l` tokens FFmpeg's *configure* injects (stdatomic try-loop
+  ~7055, autodetected bzlib/lzma ~7242, xvid which has no .pc) into the
+  per-target EXTRALIBS, which `ffbuild/common.mak:215` scans BEFORE the
+  global EXTRALIBS (a global `--extra-libs` pin is structurally too late)
+  → post-configure in-place rewrite of the 4 tokens to full-path `.a` in
+  `ffbuild/config.mak` + a FATAL gate that they are gone. (The 5th,
+  `ld-linux-x86-64.so.2`, no pc/transitive-NEEDED/TLS micro-link explains
+  → allowlisted as glibc family — it is glibc's own loader.) **probe 16
+  GREEN: `PROBE EXIT: 0`, NEEDED = exactly {libc, libm, libstdc++,
+  libgcc_s, libcuda, ld-linux-x86-64} + RUNPATH.** Full details in the
+  scripts' headers + `HANDOFF.md`.
+- **Build #15**: docker build fully GREEN (all gates) — the first build to
+  reach staging; the host driver died only at its LAST step, sha256sum
+  hashing top-level names including the lib/ and share/ directories
+  ("Is a directory", exit 1). The stage itself was complete (ffmpeg
+  103.7 MB, NEEDED = the 6 allowed entries, RUNPATH `$ORIGIN/lib`) EXCEPT
+  `share/` was empty: meson's libvmaf install never copies `model/` into
+  `${PREFIX}/share` (the .a lands in multiarch `lib/x86_64-linux-gnu/`),
+  so the stage check took a silent-WARNING branch. **Both fixed**:
+  stage from the deps source tree `/tmp/workdir/vmaf-3.0.0/model/`
+  (FATAL if absent) + recursive file-only sha256sum. VMAF GPU path
+  PROVEN on the staged binary: the default model needs no files
+  (`version=vmaf_v0.6.1` is EMBEDDED in the static libvmaf — meson
+  `built_in_models` xxd's the JSONs into the archive) → **VMAF 97.82** on
+  identity input; host trap: staged compat libcuda 570.124.06 (via
+  RUNPATH) vs tr4 driver 610 → cuInit `CUDA_ERROR_SYSTEM_DRIVER_MISMATCH`
+  → `LD_LIBRARY_PATH=/usr/lib/x86-64-linux-gnu` (outranks RUNPATH; no-op
+  in containers).
+- **Status (2026-11-28)**: build #16 **GREEN** (/tmp/staticbuild16.log
+  `BUILD EXIT: 0`); staged tree final — ffmpeg 108,773,408 B (~103.7 MiB),
+  NEEDED = EXACTLY {libc, libm, libstdc++, libgcc_s, libcuda,
+  ld-linux-x86-64} + RUNPATH `$ORIGIN/lib`, `share/libvmaf/model/` staged,
+  SHA256SUMS (194 entries). Release = **ZIP** asset (user ask: "zipped
+  release with vmaf libs included"); ffmpeg 103.7 MB > 100 MB →
+  `release_static.sh` takes the GitHub release-asset branch (needs the
+  user's fine-grained PAT — the first token pasted returned **401 Bad
+  credentials**, awaiting a fresh copy; env-only, never stored).
+  `verify_static.sh` full suite (bg, /tmp/staticverify2.log): 17+ PASS
+  incl. VCA CPU/GPU bit-exact parity vs the docker-image refs +
+  libvmaf_cuda embedded AND staged model (identity VMAF=97.815733 —
+  staged syntax is `model=path=X`, not `model:path=X`; the `model` option
+  value is itself a key=value string) + h264_nvenc; RIST + transcode
+  smokes last. **examples/** added (user ask, release + docker variants
+  each): `lib.sh` (variant dispatch, GPU pinned to the 3080 Ti by UUID,
+  bare-metal `LD_LIBRARY_PATH` driver export for the release) +
+  `01-vca.sh` (CPU/GPU bit-exact), `02-vmaf.sh` (identity/degraded/
+  staged-model), `03-nvenc.sh` (h264/hevc_nvenc + h264_cuvid),
+  `04-cuda-filters.sh` (hwupload+scale+transpose+pad_cuda chain),
+  `05-hdr.sh` (hevc_nvenc HDR10 p010le → zscale/tonemap SDR) +
+  `run-all.sh [release|docker]`. **AV1+SCTE-35 deferred by the user**
+  ("job to do much more later") — noted in examples/README.md. Then:
+  suite green → run-all green → PAT → release (static-v1) → local commit.
 
 ## Next unfinished task
 
-(none — the RIST + CUDA-libvmaf port finished and published 2026-11-27,
-see the section below. Open notes for the user:)
+(the static build above is the active work; when it lands, the open notes
+for the user remain:)
 
 1. fass/fassthon `:9.0.2` pins can now relax back to `:latest` (the
    git-master image ships `rist://` again). Left at `:9.0.2`

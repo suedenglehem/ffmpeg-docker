@@ -14,3 +14,6 @@
 vca_cuda/dev/fuzz
 vca_cuda/dev/*.o
 __pycache__/
+
+# static release staging (rebuild: ./build/build_static.sh)
+build/static/
