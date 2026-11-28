@@ -50,6 +50,14 @@ if [ "$VARIANT" = docker ]; then
     # Probing needs no GPU.
     info() { docker run --rm -v "$TMP:/w" --entrypoint bash "$IMAGE" -c \
                 "ffmpeg -hide_banner -i $1 2>&1" | sed -n 's/^[[:space:]]*//; /^Stream #/p'; }
+    # Multi-process tests (RIST loopback): both endpoints must live in ONE
+    # container — separate `docker run`s have separate netns and 127.0.0.1
+    # does not reach across them. Runs a bash script inside a single
+    # container with /w mounted and the GPU pinned.
+    dockerff() { docker run --rm --gpus all \
+                    -e CUDA_VISIBLE_DEVICES="$GPU_UUID" \
+                    -v "$TMP:/w" -w /w \
+                    --entrypoint bash "$IMAGE" -c "$1"; }
 else
     # release: the staged static binary.
     # Bare-metal GPU driver selection: the staged lib/libcuda.so.1 is the CUDA

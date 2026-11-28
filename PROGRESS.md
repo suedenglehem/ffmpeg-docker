@@ -472,33 +472,43 @@ reproducible build scripts, published as a "static release".
   19/19 both variants; static-v1 release live (zip 56,385,033 B,
   194/194 SHA256SUMS). All green.
 
+## Done (examples 06 AV1+SCTE-35 + 07 RIST, 2026-11-28)
+
+- **New examples, green in BOTH variants** (`run-all.sh release` 24/24,
+  `run-all.sh docker` 23/23 — vmaf's 5th check is release-only by design,
+  the image ships no staged model dir; both exit 0):
+  - `06-av1-scte.sh` (4 checks): svtav1 encode → MKV, dav1d decode 60/60;
+    h264 TS mux → `scte35_markers.py` injects SCTE-35 `splice_insert`
+    markers (host-side, both variants) with self-check; marked TS decodes
+    60/60 (marker tolerance).
+  - `07-rist.sh` (1 check): RIST loopback round-trip, port 1986, same
+    proven recipe as the verify suite §6 (sender = `@` listener, receiver
+    connects, receiver started first, consumes `-t 2`).
+- **`lib.sh` gained `dockerff()`**: runs a bash script in ONE container
+  with /w mounted + GPU pinned — separate `docker run`s have separate
+  netns, so a 127.0.0.1 RIST loopback needs both endpoints in one.
+- **SCTE-35 capability, conclusive**: no native support in the build
+  (no `scte35*` in `-muxers`/`-demuxers`/`-filters`/options;
+  `libavformat/tssplit.c` + `scte35.h` absent at the build commit).
+  `examples/scte35_markers.py` (stdlib-only) writes conformant
+  `SPLICE_INSERT` sections — table_id 0x42, PID 0x47, PUS set,
+  CRC-32/MPEG-2 (poly 0x04C11DB7, init 0xFFFFFFFF, no reflect, final
+  XOR) — as whole 188-byte packets between existing packets (video
+  untouched, alignment preserved). Native SCTE-35 remains a later job.
+- **AV1-in-TS unsupported, source-verified**: `get_dvb_stream_type()` /
+  `get_m2ts_stream_type()` in `mpegtsenc.c` at the build commit have no
+  AV1 case → `STREAM_TYPE_PRIVATE_DATA` (0x06) → reads back as `bin_data`,
+  undecodable. Hence 06 tests the two halves of "sct-av1" separately: the
+  AV1 codec pair in MKV + SCTE-35 markers in a live h264 TS.
+
 ## Next unfinished task
 
-1. **Static release — PUBLISHED (2026-11-28)**: `static-v1` on
-   `suedenglehem/jrottenberg-ffmpeg-sm_75_120` — ZIP asset
-   `ffmpeg-static-x86_64-linux-gnu.zip` (56,385,033 B), verified
-   end-to-end (downloaded copy unzips clean, 194/194 SHA256SUMS OK;
-   ffmpeg 108.7 MB + lib/{libcuda,libstdc++,libgcc_s} + VMAF models).
-   Token: classic `repo`-scope PAT (two fine-grained attempts were
-   Contents-Read-only → 403 on release create); env-only, never stored.
-   Bugs fixed in `release_static.sh` along the way: (a) `cd ..` left cwd
-   in `build/` → relative tag push failed; (b) **`curl -d @file` strips
-   newline bytes from binary uploads** → corrupt 31.5 MB asset (fixed:
-   `--data-binary` + upload-size verification with delete/retry);
-   (c) asset delete endpoint is `/releases/assets/{id}`.
-   Future rebuilds: `GITHUB_TOKEN=... ./build/release_static.sh`
-   (auto static-v2, idempotent per tag).
-2. **Testing COMPLETE (2026-11-28)**: RIST root-caused + fixed (see the
-   Done section above); verify suite **22/22**; examples **19/19 in both
-   variants**. The harness-side scratch stage (`build/static-harness/`,
-   gitignored) remains as a fallback for my command tree (LD_* anomaly),
-   not needed for the user's shell.
-3. fass/fassthon `:9.0.2` pins can now relax back to `:latest` (the
+1. fass/fassthon `:9.0.2` pins can now relax back to `:latest` (the
    git-master image ships `rist://` again). Left at `:9.0.2`
    deliberately — changing the deployment base is a user call.
-4. fassthon pin commit `645427b` is UNPUSHED: its main diverged from its
+2. fassthon pin commit `645427b` is UNPUSHED: its main diverged from its
    local origin `/dd2/andrei/fass`; no force per standing rule.
-5. fass `docker/ffmpeg/COMPILING.md` line ":latest ships the rist://
+3. fass `docker/ffmpeg/COMPILING.md` line ":latest ships the rist://
    protocol" is true again after the retag.
 
 ## Known problems
