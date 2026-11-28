@@ -433,11 +433,20 @@ reproducible build scripts, published as a "static release".
 
 ## Next unfinished task
 
-1. **Static release (BLOCKED on PAT)**: fresh fine-grained PAT (repo
-   `suedenglehem/jrottenberg-ffmpeg-sm_75_120`, Contents read+write — the
-   first pasted one returned **401 Bad credentials**; env-only, never
-   stored) → `GITHUB_TOKEN=... ./build/release_static.sh` (zip asset
-   `ffmpeg-static-x86_64-linux-gnu.zip`, release static-v1).
+1. **Static release — PUBLISHED (2026-11-28)**: `static-v1` on
+   `suedenglehem/jrottenberg-ffmpeg-sm_75_120` — ZIP asset
+   `ffmpeg-static-x86_64-linux-gnu.zip` (56,385,033 B), verified
+   end-to-end (downloaded copy unzips clean, 194/194 SHA256SUMS OK;
+   ffmpeg 108.7 MB + lib/{libcuda,libstdc++,libgcc_s} + VMAF models).
+   Token: classic `repo`-scope PAT (two fine-grained attempts were
+   Contents-Read-only → 403 on release create); env-only, never stored.
+   Bugs fixed in `release_static.sh` along the way: (a) `cd ..` left cwd
+   in `build/` → relative tag push failed; (b) **`curl -d @file` strips
+   newline bytes from binary uploads** → corrupt 31.5 MB asset (fixed:
+   `--data-binary` + upload-size verification with delete/retry);
+   (c) asset delete endpoint is `/releases/assets/{id}`.
+   Future rebuilds: `GITHUB_TOKEN=... ./build/release_static.sh`
+   (auto static-v2, idempotent per tag).
 2. **Resume testing (paused by user)**: fix `verify_static.sh`'s RIST
    loopback recipe (start the receiver before the sender), re-run the
    suite tail (RIST + 4 transcode smokes); then `examples/run-all.sh
