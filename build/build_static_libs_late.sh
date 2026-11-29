@@ -65,6 +65,15 @@ export PREFIX="${PREFIX:-/opt/ffmpeg}"
 #     makes apt update fetch Sources only and garbage-collect the binary
 #     index, so any later `apt-get install` says "Unable to locate package"
 #     (build #11). The /deb-src/! guard makes the append idempotent.
+# 2026-11-29: Canonical's own archive (archive/security.ubuntu.com) is
+# unreachable from this network — apt inside the build dies with
+# "Connection failed" and even the cached-lists fallback cannot fetch
+# the .debs (build #12 attempt, layer 14). Point apt at a reachable
+# full mirror (source indices verified: dists/noble/main/source/*)
+# BEFORE the first update; apt-get source below uses these URIs too,
+# and every later layer inherits this file (so build_ffmpeg2.sh's apt
+# lands on the mirror as well).
+sed -ri "s#URIs: http://(archive|security)\.ubuntu\.com/ubuntu#URIs: http://mirrors.mit.edu/ubuntu#g" /etc/apt/sources.list.d/*.sources
 sed -ri "/^Types:/ { /deb-src/! s/$/ deb-src/ }" /etc/apt/sources.list.d/*.sources
 apt-get update -qq
 # liblzma.a — libxml2.pc's --static closure carries -lz -llzma, which lands

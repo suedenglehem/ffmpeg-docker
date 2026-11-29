@@ -1,8 +1,9 @@
-# ffmpeg — static build (sm_75_120 feature set)
+# ffmpeg + ffprobe + ffplay — static builds (sm_75_120 feature set)
 
-A single self-contained `ffmpeg` binary — every third-party codec and
-filter dependency statically linked in — with the **same feature set**
-as the `boris271142/ffmpeg-sm_75_120:latest` image:
+Self-contained `ffmpeg`, `ffprobe` and `ffplay` binaries from one build —
+every third-party codec and filter dependency statically linked in — with
+the **same feature set** as the `boris271142/ffmpeg-sm_75_120:latest`
+image:
 
 - ffmpeg **git master** (revision in `BUILDINFO.txt`)
 - **VCA** (`vca`) and **vca_cuda** — video complexity analysis filter
@@ -21,17 +22,22 @@ as the `boris271142/ffmpeg-sm_75_120:latest` image:
 ffmpeg          the binary: all third-party libs linked in statically;
                 dynamic only against the system glibc/libstdc++ and
                 libcuda.so.1 (see "Linking model")
+ffprobe         media analysis — same static linking, no windowing/audio
+ffplay          player — links dynamically against libSDL2 (bundled in
+                lib/); see "ffplay" below
 lib/            NEEDED shared objects bundled for launch (libcuda.so.1
-                compat driver) — resolved via the embedded $ORIGIN/lib
-                rpath, no LD_LIBRARY_PATH needed
+                compat driver, libSDL2 for ffplay) — resolved via the
+                embedded $ORIGIN/lib rpath, no LD_LIBRARY_PATH needed
 share/libvmaf/model/  VMAF model files, for `model:path=` and custom
                 models (the default model is already built into the
                 binary — see "libvmaf / libvmaf_cuda")
 README.md       this file
 BUILDINFO.txt   build date, ffmpeg git revision, builder image
-VERSION.txt     `ffmpeg -version` output
+VERSION.txt     `ffmpeg -version` / `ffprobe -version` / `ffplay -version`
 BUILDCONF.txt   `ffmpeg -buildconf` output
-ffmpeg.sha256   checksum
+ffmpeg.sha256   checksums — one file per tool
+ffprobe.sha256
+ffplay.sha256
 ```
 
 ## Quick start
@@ -70,6 +76,17 @@ relocate the directory):
   "[0:v]hwupload_cuda[ref];[1:v]hwupload_cuda[dis]; \
    [ref][dis]libvmaf_cuda=model=path=/opt/share/libvmaf/model/vmaf_v0.6.1.json" -f null -
 ```
+
+## ffplay
+
+`ffplay` is the one tool that is deliberately dynamic against
+`libSDL2-2.0.so.0` (bundled in `lib/`, found via the same `$ORIGIN/lib`
+rpath): SDL2 is the player's windowing/audio client. SDL2 itself resolves
+its display/audio backends (X11, ALSA, PulseAudio) from the **system** —
+the dynamic loader does not search a binary's RUNPATH for a dependency's
+own dependencies. That is fine wherever ffplay makes sense: a desktop
+session (any Linux desktop ships those libraries). `ffmpeg` and `ffprobe`
+carry none of that and run anywhere, exactly as before.
 
 ## Linking model
 

@@ -57,6 +57,21 @@ set -e
 cd /tmp/workdir
 export PREFIX="${PREFIX:-/opt/ffmpeg}"
 
+# ffplay (added 2026-11-29): the static release ships THREE tools —
+# ffmpeg + ffprobe + ffplay. SDL2 is ffplay's windowing/audio client and
+# the only build dep not already present as a static .a in the image;
+# it is installed HERE, inside the ffmpeg-build layer, so the Dockerfile
+# and every cached layer above it stay untouched. ffplay therefore links
+# dynamically against libSDL2-2.0.so.0 (bundled in ./lib by stage_static.sh,
+# resolved via the same $ORIGIN/lib RUNPATH); ffmpeg/ffprobe are unchanged.
+# Belt and braces: the late-libs layer already repointed apt at
+# mirrors.mit.edu (Canonical's archive is unreachable from this
+# network, 2026-11-29) and the file is inherited here — re-run the
+# idempotent sed so this layer works even if it is ever built alone.
+sed -ri "s#URIs: http://(archive|security)\.ubuntu\.com/ubuntu#URIs: http://mirrors.mit.edu/ubuntu#g" /etc/apt/sources.list.d/*.sources 2>/dev/null || true
+apt-get -yqq update >/dev/null 2>&1 || true
+apt-get install -yq --no-install-recommends libsdl2-dev
+
 # Shadow pc tree (build_static_pcs.sh): every -l<name> pinned to an explicit
 # lib<name>.a path. GNU ld resolves -l<name> by searching -L dirs in
 # command-line order and preferring lib<name>.so over lib<name>.a in the
@@ -67,6 +82,11 @@ export PKG_CONFIG_PATH="/opt/staticpcs:${PKG_CONFIG_PATH}"
 echo "=== Cloning FFmpeg git master ==="
 git clone --depth 1 https://github.com/FFmpeg/FFmpeg.git ffmpeg-git
 cd ffmpeg-git
+# Pin to the static-v1 release revision (fdc95bc, git-2026-11-27): the
+# three-tool re-push must carry exactly the source the release claims —
+# not whatever master happens to be on the build day.
+git fetch -q --depth 1 origin fdc95bc5772ce782830ac66c9465a40a82db1d36
+git checkout -q FETCH_HEAD
 echo "FFmpeg git revision: $(git rev-parse HEAD)"
 git rev-parse HEAD > /tmp/workdir/ffmpeg_git_rev.txt
 
@@ -126,9 +146,43 @@ echo "=== Configure + build ==="
 # after it (probe 11: the five --extra-libs, --ld=g++ and --prefix
 # vanished from the argv — configure ran half-armed and died only at
 # aribb24, the first check needing png/m providers).
+# The three device disables below are FORCED by the SDL2 install above:
+# its X11/ALSA/sndio dev headers would let configure auto-enable ffmpeg's
+# OWN capture devices, making the ffmpeg binary itself NEED libX11/
+# libasound/... — SEVEN components pull it: x11grab (caught, attempt
+# #3); xv_outdev + xcbgrab_indev (caught, attempt #4 — configure
+# probes each device independently, disabling x11grab does NOT switch
+# the others off); vaapi_x11 + vdpau_x11 (caught, attempt #5 — the
+# X11 backends of the autodetected VAAPI/VDPAU; libva-x11.pc drags
+# pkg-config x11 → xcb → Xdmcp; the DRM paths stay). ROOT CAUSE (found
+# attempt #7): the configure block `if enabled xlib; then check
+# xlib_x11 ...` — xlib is AUTODETECT, so once SDL2's dev headers put
+# X11 on the machine, xlib probes clean and its -lX11 -lxcb -lXdmcp
+# enter the link NO MATTER which devices are disabled: --disable-xlib
+# (the real option, line ~348) is the lever; the device disables above
+# stay as explicit belt. .so's a headless
+# server may not even have, and $ORIGIN/lib only rescues what
+# stage_static bundles. ffplay needs none of them: it plays via SDL2.
+#
+# vaapi_x11/vdpau_x11 are NOT configure options (attempt #6 died on
+# "Unknown option --disable-vaapi_x11") — they are autodetect
+# components gated on pkg-config checks. The lever: hide libva's X11
+# backend .pc from every search dir (from the shadow pcs tree first)
+# so configure can only find libva-DRM. vdpau never appeared at all
+# (no libvdpau in this image), so its gate is moot; the .so's SDL2
+# dlopens at RUNTIME (ffplay) are untouched — this only prunes
+# configure-time detection for ffmpeg/ffprobe/ffplay's own links.
+for _pcd in ${PKG_CONFIG_PATH//:/ }; do rm -f "$_pcd/libva-x11.pc"; done
+test -z "$(pkg-config --list-all 2>/dev/null | grep '^libva-x11')" \
+    || { echo "FATAL: libva-x11.pc still visible to pkg-config"; exit 1; }
 ./configure --disable-debug \
     --disable-doc \
-    --disable-ffplay \
+    --enable-ffplay \
+    --disable-xlib \
+    --disable-indev=x11grab --disable-indev=xcbgrab \
+    --disable-outdev=xv \
+    --disable-indev=alsa --disable-outdev=alsa \
+    --disable-indev=sndio --disable-outdev=sndio \
     --enable-static \
     --disable-shared \
     --pkg-config-flags=--static \
@@ -270,6 +324,29 @@ echo "=== static ffmpeg git + VCA build complete ==="
 file ${PREFIX}/bin/ffmpeg
 readelf -d ${PREFIX}/bin/ffmpeg | grep -E 'NEEDED|RUNPATH|RPATH' || true
 
+# Final static-link gates, PER TOOL — ffmpeg/ffprobe strict, ffplay + its
+# SDL2 family (the windowing/audio backends every desktop Linux ships;
+# anything else is still a codec slip and stays FATAL). See below.
+FFPLAY_EXTRA='libSDL2-2.0|libdecor-0|libX11|libXext|libXcursor|libXfixes|libXi|libXinerama|libXrandr|libXrender|libXss|libXv|libxcb|libXau|libXdmcp|libasound|libpulse|libpulse-simple|libpulse-mainloop-glib|libsndfile|libFLAC|libvorbis|libvorbisenc|libogg|libspeex|libasyncns|libdbus-1|libsystemd|libapparmor|libmount|libblkid|libselinux|libcap|libffi|libpcre2-8|libGL|libEGL|libGLESv2|libOpenGL|libglapi|libdrm|libgbm|libwayland-client|libwayland-cursor|libwayland-egl|libxkbcommon|libusb-1.0|libudev|libexpat|libsamplerate'
+for TOOL in ffmpeg ffprobe ffplay; do
+    BIN="${PREFIX}/bin/${TOOL}"
+    test -x "${BIN}" || { echo "FATAL: ${BIN} not installed (tool not built?)"; exit 1; }
+    readelf -d "${BIN}" | grep '(RUNPATH)' | grep -qF '$ORIGIN/lib' \
+        || { echo "FATAL: \$ORIGIN/lib missing from RUNPATH of ${TOOL}"; exit 1; }
+    ALLOW='^(libc|libm|libdl|librt|libpthread|libstdc\+\+|libgcc_s|libcuda|ld-linux-x86-64)\.so'
+    [ "${TOOL}" = ffplay ] && ALLOW="${ALLOW}|^(${FFPLAY_EXTRA})\.so"
+    BADNEEDED_TOOL="$(readelf -d "${BIN}" | grep '(NEEDED)' \
+        | sed 's/.*Shared library: \[\(.*\)\].*/\1/' \
+        | grep -vE "${ALLOW}" || true)"
+    if [ -n "${BADNEEDED_TOOL}" ]; then
+        echo "FATAL: unexpected dynamic NEEDED entries in ${TOOL} (must be static):"
+        echo "${BADNEEDED_TOOL}"
+        exit 1
+    fi
+    echo "=== ${TOOL}: static link gate OK ==="
+done
+
+# Original single-tool gate documentation (kept for the probe history):
 # Final static-link gates (the checks that would have caught probe 9's
 # false pass — PROBE EXIT 0 on a ~50-NEEDED hybrid binary):
 # (a) RUNPATH must contain $ORIGIN/lib — the staged ./lib (compat
