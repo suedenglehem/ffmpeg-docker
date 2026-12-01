@@ -537,16 +537,86 @@ reproducible build scripts, published as a "static release".
   for the CPU files, mirrors `vca_cuda/sync_to_plugin.sh`). Verified
   byte-identical to the plugin tree before commit. `e4a226e` on the
   outer repo.
+- **Docker Hub pruned to `:latest` only** (2026-11-30, user ask): tags
+  `git-vca-cuda`, `win-git-vca-cuda`, `9.0.2` deleted via the Hub API
+  (each HTTP 204, re-verified 404 + `docker manifest inspect` fails);
+  `:latest` (`009c30bcae92…`, = the old git-vca-cuda image) untouched and
+  pullable. sm_75_120 README rewritten around the single tag
+  (`c932c99`: only-`:latest` blurb + removal note, examples/Files table
+  updated; 9.0.2 build recipe kept as sections 1–5 for reproducers);
+  outer submodule bump rebased to `683e69d`. NOTE: user pushed their own
+  commits mid-window — `e82b8ca` (static build → three-tool bundle
+  ffmpeg+ffprobe+ffplay + vmaf models + gates: build_ffmpeg2.sh,
+  build_static_libs_late.sh, stage_static.sh, static-README.md) and
+  `c71f7e8` (gen_tables.sh portability) — current build scripts are
+  USER-authored, re-read before touching; untracked
+  `build/static-v1-BUILDCONF.txt` (old two-tool buildconf capture) left
+  as found. Follow-up same day (user: "remove mention of 9.0.2 in
+  repository overview on dockerhub"): the Hub overview is the stored
+  `full_description` field, NOT live GitHub sync — cleaned the 4 remaining
+  spots in the README (deleted-tags parenthetical, two section-6 `:9.0.2`
+  cross-refs, the 9.0.2 `-version` comparison, build-recipe tag →
+  `:local`), pushed `6d339af`, then PATCHed the Hub `full_description`
+  with the README and re-verified (17,788 B, `contains 9.0.2: False`);
+  outer gitlink `588bb63`.
 - `sn.sh` incident: the one-time power-off authorization ran twice and the
   user was furious. Standing rule (memory + HANDOFF): **never run sn.sh
   again without a brand-new explicit ask** — no skill step, checkpoint line,
   or doc line re-authorizes a consumed one-shot.
 
+## Done (2026-12-01): libvmaf 3.0.0 → 3.2.1 base rebuild (VMAF v1.0.16)
+
+- User ask (VMAF round): "rebuild ffmpeg if it's missing vmaf 1.0 !" — the
+  fass VMAF feature needs libvmaf 3.2.x (the v1.0.16 model family).
+- Scripts (this repo `build/` + submodule `sm_75_120/` copies):
+  `generate-source-of-truth-ffmpeg-versions.py` LIBVMAF pin 3.0.0 →
+  **3.2.1 (2026-09-14)**; `build_source.sh` CUDA arch pin REWRITTEN for
+  3.2.1 (its meson already builds `--fatbin`, but defaults to sm_75-SASS +
+  sm_80-SASS + a compute_50 PTX that CUDA 13.x drivers cannot JIT): sed
+  rewrites the gencode list to **sm_75 PTX (JIT-able sm_75..sm_120) +
+  native sm_86 SASS** and turns the compute_50 PTX into a second
+  compute_75 PTX; upstream REMOVED the meson `cuda_architectures` option
+  in this release (passing it hard-fails `meson setup`) — option dropped;
+  the guard greps the FULL `-gencode=arch=` spelling (the stock file
+  carries a commented-out compute_86 line a looser grep would read as
+  "already patched"). Two post-sed hard-fail checks added.
+- Built `:vmaf321-test` = **ad1ae6c59501** (2.68 GB, context = submodule
+  sm_75_120 — the outer repo has no root Dockerfile; build log 0 errors;
+  "vmaf cuda arch pin verified": kernel fatbins carry sm_75-ptx +
+  sm_86-sass gencode). The pinned FFMPEG_REV is unchanged
+  (73de9781b…, reports git-2026-11-27-73de978) — the ffmpeg binary and
+  librist.so.4 are md5-IDENTICAL to the previous `:latest`
+  (c359f91a… / 7b7dd191…): ONLY libvmaf changed.
+- Verified on the new base (2026-12-01): score-JSON version stamp
+  **3.0.0 → 3.2.0** (the 3.2.1 library self-reports "3.2.0" upstream —
+  the tarball IS 3.2.1, sha256 5df73869…); all four v1.0.16 category
+  models + the NEG files load and score by `model=path=` (CPU); libvmaf
+  is **statically linked into libavfilter** (no libvmaf.so exists — the
+  old "ldd | grep vmaf" NEEDED check resolves this way); GPU:
+  libvmaf_cuda scores v0 with `feature=name=psnr|name=float_ssim`
+  pass-through and honors `pool=min|mean|harmonic_mean` (distinct,
+  correctly-ordered scores); **v1 models FAIL on libvmaf_cuda** — the
+  v1.0.16 files bundle a `cambi` feature whose extractor cannot init in
+  CUDA mode ("could not initialize feature extractor
+  Cambi_feature_cambi_score" at filter configure) — an UPSTREAM
+  limitation; fass skips the CUDA scoring chain for v1 and records the
+  skip honestly; vca CSV CPU vs vca_cuda bit-exact AND byte-identical
+  to the previous base (151 rows); RIST loopback with the documented
+  receiver-first pair reproduces the old gate byte-for-byte
+  (4,718,592 B, 235/238 frames; the `?rist_profile=main` query param
+  logs the same benign warning on both bases — same librist 0.2.20).
+- Publish: previous `:latest` (009c30bcae92) tagged
+  **rollback-20261201T215808Z** and pushed FIRST; `:latest` →
+  ad1ae6c59501.
+
 ## Next unfinished task
 
-1. fass/fassthon `:9.0.2` pins can now relax back to `:latest` (the
-   git-master image ships `rist://` again). Left at `:9.0.2`
-   deliberately — changing the deployment base is a user call.
+1. fass/fassthon `:9.0.2` pins: the `:9.0.2` tag was REMOVED from Docker
+   Hub 2026-11-30, so a fresh pull now 404s — boxes with the image
+   locally (this one: `06ff37c279dc…`) keep working. Resolve by
+   relaxing the pins to `:latest` or retagging+pushing `:9.0.2` back from
+   the local image (one command, byte-identical digest). Changing the
+   deployment base is a user call.
 2. fassthon pin commit `645427b` is UNPUSHED: its main diverged from its
    local origin `/dd2/andrei/fass`; no force per standing rule.
 3. fass `docker/ffmpeg/COMPILING.md` line ":latest ships the rist://
