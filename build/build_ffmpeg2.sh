@@ -82,10 +82,11 @@ export PKG_CONFIG_PATH="/opt/staticpcs:${PKG_CONFIG_PATH}"
 echo "=== Cloning FFmpeg git master ==="
 git clone --depth 1 https://github.com/FFmpeg/FFmpeg.git ffmpeg-git
 cd ffmpeg-git
-# Pin to the static-v1 release revision (fdc95bc, git-2026-11-27): the
-# three-tool re-push must carry exactly the source the release claims —
-# not whatever master happens to be on the build day.
-git fetch -q --depth 1 origin fdc95bc5772ce782830ac66c9465a40a82db1d36
+# Pin (source of the day, 2026-12-04): FFmpeg master HEAD 2c28a8c9 — the
+# "libs + ffmpeg source of the day" rebuild the user asked for. Still a
+# full-SHA fetch = reproducible; bump only together with a fresh verification
+# battery (an unpinned --depth 1 clone silently drifted the base before).
+git fetch -q --depth 1 origin 2c28a8c9aae2e2fbcea959c7102922808a835b01
 git checkout -q FETCH_HEAD
 echo "FFmpeg git revision: $(git rev-parse HEAD)"
 git rev-parse HEAD > /tmp/workdir/ffmpeg_git_rev.txt
@@ -197,7 +198,9 @@ test -z "$(pkg-config --list-all 2>/dev/null | grep '^libva-x11')" \
     --enable-libass \
     --enable-libbluray \
     --enable-libdav1d \
+    --enable-libdavs2 \
     --enable-libfdk-aac \
+    --enable-libfdk-xhe-aac \
     --enable-libfontconfig \
     --enable-libfreetype \
     --enable-libfribidi \
@@ -212,17 +215,21 @@ test -z "$(pkg-config --list-all 2>/dev/null | grep '^libva-x11')" \
     --enable-libsrt \
     --enable-librist \
     --enable-libsvtav1 \
+    --enable-libsvtjpegxs \
     --enable-libtheora \
     --enable-libvidstab \
     --enable-libvmaf \
     --enable-libvorbis \
     --enable-libvpx \
+    --enable-libvvenc \
     --enable-libwebp \
     --enable-libx264 \
     --enable-libx265 \
+    --enable-libxevd \
     --enable-libxvid \
     --enable-libzimg \
     --enable-libzmq \
+    --enable-libzvbi \
     --enable-nonfree \
     --enable-nvenc \
     --enable-openssl \

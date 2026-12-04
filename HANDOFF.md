@@ -1,6 +1,44 @@
 # HANDOFF — ffmpeg-docker
 
-## Current goal (2026-11-27)
+## Current goal (2026-12-04, IN PROGRESS): six new libs + source-of-day FFmpeg
+Scope (user-confirmed): static bundle + static-v2 release zip + Docker `:latest`
+rebuild + Hub push (push only when tests green). New modules: davs2 (AVS2),
+xevd (EVC→decoder `evc`), zvbi (teletext), fdk-xhe-aac (xHE-AAC), svtjpegxs
+(JPEG XS enc+dec), vvenc (VVC). aom/svtav1 already present. FFmpeg pinned
+2c28a8c9 (master HEAD 2026-12-04) in build_ffmpeg2.sh + build_ffmpeg_git.sh.
+- New `build/build_static_libs_extra.sh`: fdk-aac 3.0.0 (replaces apt 2.0.2 in
+  BOTH Dockerfiles — xhe needs ≥3.0.0), davs2 1.7, xevd 0.8.0, zvbi 0.2.46,
+  SVT-JPEG-XS 0.10.0, vvenc 1.14.0; static+PIC into ${PREFIX}; shared by
+  static.Dockerfile (layer between rist2 and late) and build/Dockerfile
+  (before build_ffmpeg_git.sh). MODLIST (+6 modules), verify_static.sh (+7
+  presence +3 round-trips), stage_static.sh (hard codec gate), static-README
+  + examples refs (releases/latest) done.
+- Build fallout (all fixed at asserts): davs2 must build from build/linux
+  (CWD-relative configure; needs bash not sh); xevd CMake ignores
+  BUILD_SHARED_LIBS=OFF + puts .a in lib/xevd/ → normalizes (mv .a to lib/,
+  rm .so+xevd_app, strip stale -L from pc); zvbi needs apt gettext+autopoint
+  on noble; SvtJpegxs.pc ships prefix=${pcfiledir}/../../ → shadow-tree copy
+  broke it → extra script now rewrites any pcfiledir prefix to absolute;
+  zvbi must be PIC (docker links .a into libavcodec.so: R_X86_64_PC32 —
+  fixed with CFLAGS=-fPIC + --with-pic, static side verified green in #6).
+- Docker #2 GREEN → boris271142/ffmpeg-sm_75_120:local-v2 tagged. In-image
+  sanity passed: version git-2026-12-03-2c28a8c (the pin), all six new modules
+  (libsvtjpegxs enc+dec, libvvenc, libfdk_xhe_aac, libdavs2, libxevd,
+  libzvbi_teletextdec), vca+vca_cuda filters, h264_nvenc GPU boot. VCA parity
+  fixtures regenerated FROM :local-v2 into /tmp/vca2test/ (input.mp4,
+  vca_cpu.csv, vca_gpu.csv) — verify_static.sh refs ready.
+- Static build #7 running (bg beb3d2t1f, log build/static-v3-build.log):
+  reached [17/18] build_ffmpeg2.sh → extras/late(+41-module closure)/pcs all
+  passed with PIC zvbi; ~40 min compile left, then stage_static.sh gate.
+- Next: #7 green → REF_DIR battery expect 22/22 + examples/run-all.sh (#18) →
+  release static-v2 (#19) → in-image battery + retag + push :latest (#20) →
+  sm_75_120 README §6/7 + commits/pushes + submodule bump + memory
+  checkpoint (#21). Manifest FDKAAC entry is dead config (fdk never flows the
+  --library-list path) — left alone; extra script is the authority.
+- Watch-outs: run driver builds with `set -o pipefail` (`| tee` masks exits);
+  GPU tests 3080 Ti UUID only; push Hub only green.
+
+## Old goal (2026-11-27, done)
 1. FFmpeg source: release tarball → **FFmpeg git master** (clone) — DONE (build7)
 2. Add **VCA filter** (https://github.com/cd-athena/VCA-FFmpeg) — DONE (build7)
 3. **vca_cuda**: new CUDA filter, bit-exact CSV vs CPU `vca` — DONE (build14; three upstream bugs fixed, issue #2 posted)

@@ -13,8 +13,10 @@ image:
   `share/libvmaf/model/`
 - **RIST** and **SRT** streaming protocols (NVENC, cuvid, NPP as in the image)
 - full codec set: x264, x265, aom, SVT-AV1, dav1d, kvazaar, vpx, theora,
-  xvid, mp3lame, fdk-aac, opus, vorbis, opencore-amr, openjpeg, webp,
-  ass/harfbuzz/fribidi, bluray, zimg, zmq, whisper, …
+  xvid, mp3lame, fdk-aac (+ xHE-AAC encoder), opus, vorbis, opencore-amr,
+  openjpeg, webp, vvenc (H.266/VVC), SVT-JPEG-XS, davs2 (AVS2), xevd
+  (MPEG-5 EVC), ass/harfbuzz/fribidi, zvbi (DVB teletext), bluray, zimg,
+  zmq, whisper, …
 
 ## Contents
 
@@ -148,6 +150,9 @@ See `build/static.Dockerfile`, `build/build_static_libs.sh`,
   dav1d, harfbuzz, vid.stab built from source at the distro versions
   (no distro `.a`); kvazaar 2.3.1, libvmaf 3.0.0 (CUDA), whisper.cpp
   1.7.6, librist 0.2.20, nvidia-codec-headers n13.1.15.0 as in the
-  image build.
+  image build. Source-built extras (2026-12-04, static + PIC into the
+  install prefix): fdk-aac 3.0.0 (replaces the distro 2.0.2 — the
+  separate `fdk-xhe-aac` encoder lib needs ≥ 3.0.0), davs2 1.7,
+  xevd 0.8.0, zvbi 0.2.46, SVT-JPEG-XS 0.10.0, vvenc 1.14.0.
 - License: same mix as the docker image (LGPL/GPL/nonfree components —
   see `BUILDCONF.txt`).

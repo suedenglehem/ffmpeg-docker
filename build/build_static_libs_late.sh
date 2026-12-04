@@ -191,11 +191,12 @@ FAIL=0
 # "webp". "mod:lib" = the archive file name differs from the module name
 # (lame -> libmp3lame.a). Modules with no .pc at all (xvidcore: configure
 # does a bare -lxvidcore link test) fall back to a direct .a check.
-MODLIST="aom libass libbluray aribb24 dav1d fdk-aac fontconfig \
+MODLIST="aom libass libbluray aribb24 dav1d davs2 fdk-aac fontconfig \
          freetype2 fribidi harfbuzz kvazaar librist libunibreak \
-         libudfread libvmaf libzmq libopenjp2 libwebp lame:mp3lame \
-         opus srt SvtAv1Enc theora theoraenc theoradec vidstab vorbis \
-         vorbisenc vorbisfile vpx whisper x264 x265 xvidcore zimg"
+         libudfread libvmaf libvvenc libzmq libopenjp2 libwebp lame:mp3lame \
+         opus srt SvtAv1Enc SvtJpegxs theora theoraenc theoradec vidstab \
+         vorbis vorbisenc vorbisfile vpx whisper x264 x265 xevd xvidcore \
+         zimg zvbi-0.2 fdk-xhe-aac"
 for ENTRY in ${MODLIST}; do
     MOD="${ENTRY%%:*}"
     LIB="${ENTRY#*:}"

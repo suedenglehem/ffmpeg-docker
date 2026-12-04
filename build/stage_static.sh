@@ -81,6 +81,10 @@ echo "=== smoke: filters ==="
 LD_LIBRARY_PATH="$OUT/lib" "$OUT/ffmpeg" -hide_banner -filters 2>/dev/null | grep -E 'VCA|vca|libvmaf'
 echo "=== smoke: protocols ==="
 LD_LIBRARY_PATH="$OUT/lib" "$OUT/ffmpeg" -hide_banner -protocols 2>/dev/null | grep -E 'rist|srt'
+echo "=== smoke: codec extras (2026-12-04) ==="
+# hard presence gate: a missing grep exit-code fails the stage (set -e)
+LD_LIBRARY_PATH="$OUT/lib" "$OUT/ffmpeg" -hide_banner -encoders 2>/dev/null | grep -E 'libsvtjpegxs|libvvenc|xhe'
+LD_LIBRARY_PATH="$OUT/lib" "$OUT/ffmpeg" -hide_banner -decoders 2>/dev/null | grep -E 'libdavs2|\bevc\b|libzvbi_teletextdec|libsvtjpegxs'
 echo "=== smoke: ffprobe encode round trip ==="
 LD_LIBRARY_PATH="$OUT/lib" "$OUT/ffmpeg" -v error -y -f lavfi -i testsrc=size=64x36:rate=10 -frames:v 2 /tmp/smoke.mp4
 codec=$(LD_LIBRARY_PATH="$OUT/lib" "$OUT/ffprobe" -v error -select_streams v:0 -show_entries stream=codec_name -of csv=p=0 /tmp/smoke.mp4)

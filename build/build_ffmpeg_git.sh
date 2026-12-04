@@ -9,13 +9,15 @@ set -e
 cd /tmp/workdir
 
 echo "=== Fetching pinned FFmpeg revision ==="
-# Pin (2026-12-01): FFmpeg git-2026-11-27-73de978 — the exact revision the
-# shipped :latest base was certified against (VCA/vca_cuda CSV parity 12/12,
-# RIST round-trip, libvmaf_cuda identity, NEEDED gate). The old
+# Pin (source of the day, 2026-12-04): FFmpeg master HEAD 2c28a8c9 — the
+# "libs + ffmpeg source of the day" rebuild (new libs: davs2, xevd, zvbi,
+# fdk-xhe-aac, svtjpegxs, vvenc). The previous pin 73de978 (git-2026-11-27)
+# was the :latest base certified on VCA parity 12/12 + RIST + libvmaf_cuda +
+# NEEDED gate; this revision gets that same battery before any push. The old
 # `--depth 1 master` clone silently drifted the base on every rebuild; bump
 # this only together with a fresh verification battery. GitHub accepts a
 # full-SHA fetch, so we still pay for one commit, not history.
-FFMPEG_REV=73de9781b6319e0051249b73e7d9b4c09451edf2
+FFMPEG_REV=2c28a8c9aae2e2fbcea959c7102922808a835b01
 git init -q ffmpeg-git
 cd ffmpeg-git
 git remote add origin https://github.com/FFmpeg/FFmpeg.git
@@ -42,7 +44,9 @@ echo "=== Configure + build ==="
     --enable-libass \
     --enable-libbluray \
     --enable-libdav1d \
+    --enable-libdavs2 \
     --enable-libfdk-aac \
+    --enable-libfdk-xhe-aac \
     --enable-libfontconfig \
     --enable-libfreetype \
     --enable-libfribidi \
@@ -57,17 +61,21 @@ echo "=== Configure + build ==="
     --enable-libsrt \
     --enable-librist \
     --enable-libsvtav1 \
+    --enable-libsvtjpegxs \
     --enable-libtheora \
     --enable-libvidstab \
     --enable-libvmaf \
     --enable-libvorbis \
     --enable-libvpx \
+    --enable-libvvenc \
     --enable-libwebp \
     --enable-libx264 \
     --enable-libx265 \
+    --enable-libxevd \
     --enable-libxvid \
     --enable-libzimg \
     --enable-libzmq \
+    --enable-libzvbi \
     --enable-nonfree \
     --enable-nvenc \
     --enable-openssl \

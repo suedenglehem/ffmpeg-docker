@@ -72,7 +72,10 @@ ARG VPX_PKGS="libvpx-dev libvpx9"
 ARG WEBP_PKGS="libsharpyuv-dev libsharpyuv0 libwebp-dev libwebp7 libwebpdecoder3 libwebpdemux2 libwebpmux3"
 ARG MP3LAME_PKGS="libmp3lame-dev libmp3lame0"
 ARG XVIDCORE_PKGS="libxvidcore-dev libxvidcore4"
-ARG FDKAAC_PKGS="libfdk-aac-dev libfdk-aac2"
+## NB (2026-12-04): no libfdk-aac-dev — noble ships 2.0.2, which predates the
+## separate fdk-xhe-aac encoder library (needs >= 3.0.0) and whose .pc/headers
+## would shadow the source build. fdk-aac 3.0.0 is built by
+## build_static_libs_extra.sh (static .a into ${PREFIX} = no runtime .so).
 ARG OPENJP_PKGS="libopenjp2-7 libopenjp2-7-dev"
 # bzip2-doc fontconfig-config fonts-dejavu-core fonts-dejavu-mono libaom3 libbrotli-dev
 # libbrotli1 libbsd0 libbz2-dev libc-dev-bin libc-devtools libc6-dev libcrypt-dev libde265-0
@@ -171,7 +174,7 @@ COPY VCA-FFmpeg /tmp/workdir/VCA-FFmpeg
 
 RUN \
         echo "Installing dependencies..." && \
-        apt-get install -yq --no-install-recommends ${OPENCORE_PKGS} ${X264_PKGS} ${X265_PKGS} ${OGG_PKGS} ${OPUS_PKGS} ${VORBIS_PKGS} ${VPX_PKGS} ${WEBP_PKGS} ${MP3LAME_PKGS} ${XVIDCORE_PKGS} ${FDKAAC_PKGS} ${OPENJP_PKGS} ${FREETYPE_PKGS} ${VIDSTAB_PKGS} ${FRIBIDI_PKGS} ${FONTCONFIG_PKGS} ${LIBASS_PKGS} ${AOM_PKGS} ${SVTAV1_PKGS} ${DAV1D_PKGS} ${XORG_MACROS_PKGS} ${XPROTO_PKGS} ${XAU_PKGS} ${PTHREADS_STUBS_PKGS} ${XML2_PKGS} ${BLURAY_PKGS} ${ZMQ_PKGS} ${PNG_PKGS} ${ARIBB24_PKGS} ${ZIMG_PKGS} ${THEORA_PKGS} ${SRT_PKGS} ${LIBDRM_PKGS}
+        apt-get install -yq --no-install-recommends ${OPENCORE_PKGS} ${X264_PKGS} ${X265_PKGS} ${OGG_PKGS} ${OPUS_PKGS} ${VORBIS_PKGS} ${VPX_PKGS} ${WEBP_PKGS} ${MP3LAME_PKGS} ${XVIDCORE_PKGS} ${OPENJP_PKGS} ${FREETYPE_PKGS} ${VIDSTAB_PKGS} ${FRIBIDI_PKGS} ${FONTCONFIG_PKGS} ${LIBASS_PKGS} ${AOM_PKGS} ${SVTAV1_PKGS} ${DAV1D_PKGS} ${XORG_MACROS_PKGS} ${XPROTO_PKGS} ${XAU_PKGS} ${PTHREADS_STUBS_PKGS} ${XML2_PKGS} ${BLURAY_PKGS} ${ZMQ_PKGS} ${PNG_PKGS} ${ARIBB24_PKGS} ${ZIMG_PKGS} ${THEORA_PKGS} ${SRT_PKGS} ${LIBDRM_PKGS}
 
 # apt install libdrm-dev
 
@@ -198,6 +201,15 @@ RUN /tmp/workdir/build_source.sh
 RUN /tmp/workdir/generate-source-of-truth-ffmpeg-versions.py --library-list kvazaar,libvmaf,whisper,librist
 RUN /tmp/workdir/download_tarballs.sh
 RUN /tmp/workdir/build_source.sh
+
+## Extra codec libs (2026-12-04): davs2 (AVS2), xevd (EVC), zvbi (teletext),
+## fdk-aac 3.0.0 + fdk-xhe-aac (xHE-AAC), SVT-JPEG-XS, vvenc (VVC) — static
+## .a + .pc into ${PREFIX}, identical script/digests to the static bundle
+## (see build_static_libs_extra.sh header). Own COPY+RUN layer so iterating
+## on it never invalidates the cached build_source passes above; must run
+## BEFORE build_ffmpeg_git.sh so configure's pkg-config probes find them.
+COPY build_static_libs_extra.sh /tmp/workdir/
+RUN chmod +x /tmp/workdir/build_static_libs_extra.sh && /tmp/workdir/build_static_libs_extra.sh
 
 ## ffmpeg comes from FFmpeg git master + VCA filter (see build_ffmpeg_git.sh),
 ## replacing the release-tarball steps:

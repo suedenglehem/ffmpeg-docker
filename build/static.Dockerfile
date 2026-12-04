@@ -39,7 +39,10 @@ ARG VPX_PKGS="libvpx-dev"
 ARG WEBP_PKGS="libwebp-dev"
 ARG MP3LAME_PKGS="libmp3lame-dev"
 ARG XVIDCORE_PKGS="libxvidcore-dev"
-ARG FDKAAC_PKGS="libfdk-aac-dev"
+## NB (2026-12-04): no libfdk-aac-dev — noble ships 2.0.2, which predates the
+## separate fdk-xhe-aac encoder library (needs >= 3.0.0) and whose .pc/headers
+## would shadow the source build. fdk-aac 3.0.0 is built by
+## build_static_libs_extra.sh.
 ARG OPENJP_PKGS="libopenjp2-7-dev"
 ARG FREETYPE_PKGS="libfreetype6-dev"
 ARG FONTCONFIG_PKGS="fontconfig-config libfontconfig-dev fonts-dejavu-core fonts-dejavu-mono"
@@ -75,7 +78,7 @@ RUN apt-get -yqq update && \
 RUN apt-get install -yq --no-install-recommends \
         ${OPENCORE_PKGS} ${X264_PKGS} ${X265_PKGS} ${OGG_PKGS} ${OPUS_PKGS} \
         ${VORBIS_PKGS} ${VPX_PKGS} ${WEBP_PKGS} ${MP3LAME_PKGS} \
-        ${XVIDCORE_PKGS} ${FDKAAC_PKGS} ${OPENJP_PKGS} ${FREETYPE_PKGS} \
+        ${XVIDCORE_PKGS} ${OPENJP_PKGS} ${FREETYPE_PKGS} \
         ${FONTCONFIG_PKGS} ${VIDSTAB_PKGS} ${FRIBIDI_PKGS} ${LIBASS_PKGS} \
         ${AOM_PKGS} ${SVTAV1_PKGS} ${DAV1D_PKGS} ${XAU_PKGS} ${XML2_PKGS} \
         ${BLURAY_PKGS} ${ZMQ_PKGS} ${PNG_PKGS} ${ARIBB24_PKGS} \
@@ -107,6 +110,12 @@ COPY build_static_libs.sh build_static_libs_rist.sh build_static_ffmpeg.sh stage
 RUN chmod +x /tmp/workdir/build_static_libs.sh && /tmp/workdir/build_static_libs.sh
 COPY build_static_libs_rist2.sh /tmp/workdir/
 RUN chmod +x /tmp/workdir/build_static_libs_rist2.sh && /tmp/workdir/build_static_libs_rist2.sh
+# Extra codec libs (davs2, xevd, zvbi, fdk-aac 3.0.0 + fdk-xhe-aac,
+# SVT-JPEG-XS, vvenc — 2026-12-04): own layer between rist2 and late so the
+# late layer's [5] MODLIST closure audit verifies their static tokens. Same
+# script + digests as build/Dockerfile's :latest build.
+COPY build_static_libs_extra.sh /tmp/workdir/
+RUN chmod +x /tmp/workdir/build_static_libs_extra.sh && /tmp/workdir/build_static_libs_extra.sh
 # Static-link closure fixups — source builds of the two deps noble ships
 # without a usable .a (libunibreak 5.1, libzmq 4.3.5 minus GSSAPI) plus
 # .pc patches for -lcuda / -lgcc_s and a full --static closure verify.

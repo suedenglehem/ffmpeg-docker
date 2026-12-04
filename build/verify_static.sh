@@ -82,6 +82,15 @@ check bash -c "$FF -encoders 2>/dev/null | grep -q h264_nvenc" "h264_nvenc encod
 check bash -c "$FF -decoders 2>/dev/null | grep -q libdav1d" "libdav1d decoder present"
 check bash -c "$FF -encoders 2>/dev/null | grep -qE 'libx265|libsvtav1|libaom-av1'" "x265/svtav1/aom encoders present"
 check bash -c "$FF -decoders 2>/dev/null | grep -q h264_cuvid" "h264_cuvid decoder present"
+# new libs, 2026-12-04 — exact registered names, read off the built binary:
+# libxevd (codec evc), libfdk_xhe_aac (underscore, not hyphen) included
+check bash -c "$FF -decoders 2>/dev/null | grep -q libdavs2" "libdavs2 (AVS2) decoder present"
+check bash -c "$FF -decoders 2>/dev/null | grep -q libxevd" "libxevd (MPEG-5 EVC) decoder present"
+check bash -c "$FF -decoders 2>/dev/null | grep -q libzvbi_teletextdec" "libzvbi_teletextdec (DVB teletext) decoder present"
+check bash -c "$FF -encoders 2>/dev/null | grep -q libsvtjpegxs" "libsvtjpegxs (JPEG XS) encoder present"
+check bash -c "$FF -decoders 2>/dev/null | grep -q libsvtjpegxs" "libsvtjpegxs (JPEG XS) decoder present"
+check bash -c "$FF -encoders 2>/dev/null | grep -q libvvenc" "libvvenc (H.266/VVC) encoder present"
+check bash -c "$FF -encoders 2>/dev/null | grep -q libfdk_xhe_aac" "libfdk_xhe_aac (xHE-AAC) encoder present"
 
 # --- 2. VCA CPU parity (bit-exact vs image reference) ------------------------
 if [ -f "$REF/input.mp4" ] && [ -f "$REF/vca_cpu.csv" ]; then
@@ -202,6 +211,33 @@ if [ -f "$REF/input.mp4" ]; then
         ok "aom encode -> dav1d decode"
     else
         bad "aom->dav1d round-trip"
+    fi
+    # new libs, 2026-12-04 round-trips (encode -> FFmpeg's own decoder -> null;
+    # matroska carries VVC). vvenc's preset is its own integer scale (0..4,
+    # 0 = fastest), NOT x264 strings. AVS2/EVC/zvbi: presence only — no
+    # sample bitstreams for those formats on this machine.
+    if "$FF" -hide_banner -loglevel error -i "$REF/input.mp4" -t 1 -c:v libvvenc -preset 0 -f matroska "$TMP/t_vvc.mkv" \
+        && "$FF" -hide_banner -loglevel error -i "$TMP/t_vvc.mkv" -f null -; then
+        ok "vvenc (VVC) encode -> native vvc decode"
+    else
+        bad "vvenc round-trip"
+    fi
+    # JPEG XS: encode-to-null only. Master 2c28a8c carries the SVT encoder,
+    # the decoder and the jpegxs_pipe demuxer, but NO muxer registers a codec
+    # tag for jpegxs (matroska and mp4 both refuse it) — a file round-trip is
+    # impossible until upstream ships a raw muxer. Encoding to the null muxer
+    # still forces real SVT-JPEG-XS compression of every frame.
+    check bash -c "$FF -hide_banner -loglevel error -i '$REF/input.mp4' -t 1 -c:v libsvtjpegxs -f null -" "libsvtjpegxs (JPEG XS) encode (null mux; no jpegxs container muxer in master)"
+    # xHE-AAC: encoder name derived from the binary itself (libfdk-xhe-aac
+    # module; name grep loose), lavfi sine input so the check is independent
+    # of what input.mp4 carries.
+    XHE_ENC="$("$FF" -hide_banner -encoders 2>/dev/null | awk 'tolower($0) ~ /xhe/ && NF {print $2; exit}')"
+    if [ -n "$XHE_ENC" ] \
+        && "$FF" -hide_banner -loglevel error -f lavfi -i "sine=frequency=440:duration=2" -c:a "$XHE_ENC" "$TMP/t_xhe.m4a" \
+        && "${FF%ffmpeg}ffprobe" -hide_banner -loglevel error -show_streams "$TMP/t_xhe.m4a" >/dev/null; then
+        ok "xHE-AAC ($XHE_ENC) encode -> ffprobe"
+    else
+        bad "xHE-AAC encode (encoder found: '${XHE_ENC:-none}')"
     fi
 fi
 
