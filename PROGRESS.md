@@ -655,10 +655,16 @@ release zip + Docker `:latest`.
    never retag/restore). Upstream fact (user-corrected, verified):
    jrottenberg is at **9.1** (9.0.x → 9.0.3); our snapshot `2c28a8c` is
    AT OR ABOVE the 9.1 line, so `:latest` is never "the 9.0.2 rebuild".
-   Optional leftover (not a pin): 9.0.2-era *prose* in fass app docs/
-   code ("9.0.2's hevc_nvenc has no -pass", "-cenc_decryption_key
-   renamed in 9.0.2", registry banner `n9.0.2`) — capability caveats
-   written for the old base; audit behavior before rewording.
+   Prose audit DONE 2026-12-04 (probed the live image): all 5
+   behavioral claims still TRUE (hevc_nvenc no `-pass`; HLS one
+   EXT-X-KEY zero IV; dash mux-only; `-decryption_key` in /
+   `-cenc_decryption_key` out; MPD no ContentProtection/default_KID/
+   pssh; CENC round-trip OK + bonus `-decryption_keys` per-KID exists
+   now). Only mislabels were version tags on CURRENT-build claims →
+   reworded neutral, byte-identical both repos (fass 8e0b175 pushed;
+   fassthon 65ced06 local — branch diverged). Registry `verified_builds`
+   provenance left as history; RAG re-verify vs new build is Dede-side
+   (ffmpeg-9.1 corpus already baked per fassthon memory).
 2. fassthon pin commit `645427b` is UNPUSHED: its main diverged from its
    local origin `/dd2/andrei/fass`; no force per standing rule.
 3. fass `docker/ffmpeg/COMPILING.md` line ":latest ships the rist://
