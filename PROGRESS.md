@@ -609,17 +609,52 @@ reproducible build scripts, published as a "static release".
   **rollback-20261201T215808Z** and pushed FIRST; `:latest` →
   ad1ae6c59501.
 
+## Done (2026-12-04): six codec libs + source-of-day FFmpeg (static-v3 candidate + Docker :latest)
+
+Scope (user-confirmed): add libdavs2, libxevd, libzvbi(teletext),
+libfdk-xhe-aac, libsvtjpegxs, libvvenc (aom/svtav1 already present) with
+FFmpeg master 2c28a8c9 (source of the day 2026-12-04) — static bundle +
+release zip + Docker `:latest`.
+- Shared extras layer `build/build_static_libs_extra.sh` (used by BOTH
+  Dockerfiles, sha256-pinned tarballs): fdk-aac 3.0.0 (replaces apt 2.0.2 —
+  first release shipping fdk-xhe-aac), davs2 1.7 (build from build/linux,
+  bash configure), xevd 0.8.0 (install normalization: .a→lib/, drop .so +
+  demo app), zvbi 0.2.46 (PIC mandatory — docker links the .a into
+  libavcodec.so), SVT-JPEG-XS 0.10.0, vvenc 1.14.0; generic pcfiledir
+  prefix normalization (fixes the /opt/staticpcs shadow-tree re-root).
+- Six --enable-lib* flags + pin in build_ffmpeg2.sh / build_ffmpeg_git.sh;
+  MODLIST +6 (41-module closure "all resolve to .a"); stage_static.sh codec
+  gate; all six modules verified in both built artifacts.
+- Tests: host `verify_static.sh` 32/32 (VCA CSVs bit-exact vs fixtures
+  regenerated from the new image); NEW `build/inimage-battery.sh` 23/23;
+  `examples/run-all.sh` ALL PASSED both variants (release STAGE= and
+  docker FFMPEG_IMAGE=local-v2).
+- Docker: `:latest` rebuilt (local-v2), certified, PUSHED — Hub digest
+  sha256:71009912e02e; local rollback tag rollback-20261204T013138Z.
+- Commits+pushes: submodule 8c8514f (README snapshot/codec set/static §7),
+  outer bc25a03 (build scripts, batteries, HANDOFF, pointer bump).
+- Recipe learnings (batteries): vvenc `-preset` is an INTEGER 0..4 (x264
+  strings fail); JPEG XS has NO container muxer in master → encode-to-null;
+  battery output files need `-y` (non-tty overwrite prompt).
+
 ## Next unfinished task
 
-1. fass/fassthon `:9.0.2` pins: the `:9.0.2` tag was REMOVED from Docker
+1. **static-v3 GitHub release** (only blocker left): the GitHub PAT now
+   401s (revoked/expired). Needs a fresh fine-grained PAT (contents:write
+   on suedenglehem/jrottenberg-ffmpeg-sm_75_120; env-only, never stored)
+   → `GITHUB_TOKEN=<PAT> ./build/release_static.sh` (auto-bumps to
+   static-v3; rebuilds the 145 MB zip itself — a copy already sits
+   untracked at repo root). Docs already point at `releases/latest`;
+   until v3 is live that resolves to the stale v2 zip.
+2. fass/fassthon `:9.0.2` pins: the `:9.0.2` tag was REMOVED from Docker
    Hub 2026-11-30, so a fresh pull now 404s — boxes with the image
    locally (this one: `06ff37c279dc…`) keep working. Resolve by
    relaxing the pins to `:latest` or retagging+pushing `:9.0.2` back from
    the local image (one command, byte-identical digest). Changing the
    deployment base is a user call.
-2. fassthon pin commit `645427b` is UNPUSHED: its main diverged from its
+3. fassthon pin commit `645427b` is UNPUSHED: its main diverged from its
    local origin `/dd2/andrei/fass`; no force per standing rule.
-3. fass `docker/ffmpeg/COMPILING.md` line ":latest ships the rist://
+4. fass `docker/ffmpeg/COMPILING.md` line ":latest ships the rist://
    protocol" is true again after the retag.
 
 ## Known problems

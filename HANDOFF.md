@@ -27,14 +27,33 @@ xevd (EVC→decoder `evc`), zvbi (teletext), fdk-xhe-aac (xHE-AAC), svtjpegxs
   libzvbi_teletextdec), vca+vca_cuda filters, h264_nvenc GPU boot. VCA parity
   fixtures regenerated FROM :local-v2 into /tmp/vca2test/ (input.mp4,
   vca_cpu.csv, vca_gpu.csv) — verify_static.sh refs ready.
-- Static build #7 running (bg beb3d2t1f, log build/static-v3-build.log):
-  reached [17/18] build_ffmpeg2.sh → extras/late(+41-module closure)/pcs all
-  passed with PIC zvbi; ~40 min compile left, then stage_static.sh gate.
-- Next: #7 green → REF_DIR battery expect 22/22 + examples/run-all.sh (#18) →
-  release static-v2 (#19) → in-image battery + retag + push :latest (#20) →
-  sm_75_120 README §6/7 + commits/pushes + submodule bump + memory
-  checkpoint (#21). Manifest FDKAAC entry is dead config (fdk never flows the
-  --library-list path) — left alone; extra script is the authority.
+- ALL TESTS GREEN (build #7 bundle + :local-v2): host verify_static.sh
+  32/32 (bit-exact VCA parity vs new-image fixtures), in-image battery 23/23
+  (build/inimage-battery.sh, log build/inimage-v2-verify.log), examples
+  suite ALL PASSED both variants (STAGE=.../build/static for release).
+- Docker DONE: :latest retagged from local-v2 & pushed; Hub digest
+  sha256:71009912e02e (matches local); local rollback
+  rollback-20261204T013138Z (old :latest ad1ae6c59501).
+- Docs+commits DONE: submodule 8c8514f (README snapshot/codec set/static
+  §7, examples refs → releases/latest) pushed; outer bc25a03 (all build
+  scripts + inimage-battery.sh + pointer bump) pushed. Hub repo overview
+  (full_description, NOT live-synced from GitHub) PATCHed to the new
+  README, read-back verified byte-identical (18,609 chars); skill's
+  references/ffmpeg-sm_75_120-overview.md synced to match (it had
+  predated the Hub prune and was stale back to the :9.0.2 era).
+- ONLY REMAINING: GitHub release asset (task #19). static-v1+v2 exist;
+  next tag = static-v3. GITHUB release needs a contents:write PAT — the
+  classic PAT from earlier sessions now returns 401 (revoked/expired;
+  likely GitHub's leak scanner). Zip is prebuilt (untracked!) at repo root
+  ffmpeg-static-x86_64-linux-gnu.zip (145 MB, from build #7). Publish:
+  `GITHUB_TOKEN=<fresh PAT> ./build/release_static.sh` — tag check is
+  idempotent, script rebuilds the zip itself anyway; releases/latest then
+  serves the new zip (docs already point there; until v3 is up they
+  resolve to the stale v2 zip).
+- Battery recipe facts (don't relearn): vvenc `-preset` is an INTEGER
+  0..4 (0=fastest; x264 strings fail the wrapper); JPEG XS: NO container
+  muxer has a jpegxs codec tag in master → encode-to-null only; give every
+  battery output file `-y` (non-tty overwrite prompt = silent fail).
 - Watch-outs: run driver builds with `set -o pipefail` (`| tee` masks exits);
   GPU tests 3080 Ti UUID only; push Hub only green.
 
