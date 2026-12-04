@@ -47,8 +47,8 @@ xevd (EVC→decoder `evc`), zvbi (teletext), fdk-xhe-aac (xHE-AAC), svtjpegxs
   (asset 152560639 bytes, upload verified)"; verified independently —
   releases/latest 302s to tag static-v3 and the download URL range-fetches
   the real blob. Docs' `releases/latest` links now resolve to the new
-  bundle. Untracked repo-root scratch ffmpeg-static-x86_64-linux-gnu.zip
-  left in place (regenerable by the same script; delete if disk matters).
+  bundle. The repo-root zip the script builds for upload is removed by its
+  own cleanup trap after a verified upload — nothing untracked left behind.
 - Battery recipe facts (don't relearn): vvenc `-preset` is an INTEGER
   0..4 (0=fastest; x264 strings fail the wrapper); JPEG XS: NO container
   muxer has a jpegxs codec tag in master → encode-to-null only; give every
