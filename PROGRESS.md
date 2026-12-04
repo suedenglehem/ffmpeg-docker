@@ -662,8 +662,11 @@ release zip + Docker `:latest`.
    pssh; CENC round-trip OK + bonus `-decryption_keys` per-KID exists
    now). Only mislabels were version tags on CURRENT-build claims →
    reworded neutral, byte-identical both repos (fass 8e0b175 pushed;
-   fassthon 65ced06 local — branch diverged). Registry `verified_builds`
-   provenance left as history; RAG re-verify vs new build is Dede-side
+   fassthon 65ced06 local — branch diverged). Registry `tested_ffmpeg` now
+   certifies `git-2026-12-03-2c28a8c` as third tested build (fass df28e71
+   pushed / fassthon af3d843, byte-identical; filters/* per-block
+   `verified_builds` left as history — those were not re-run; full RAG
+   re-verify vs new build is Dede-side)
    (ffmpeg-9.1 corpus already baked per fassthon memory).
 2. fassthon pin commit `645427b` is UNPUSHED: its main diverged from its
    local origin `/dd2/andrei/fass`; no force per standing rule.
