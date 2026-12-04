@@ -633,28 +633,25 @@ release zip + Docker `:latest`.
   sha256:71009912e02e; local rollback tag rollback-20261204T013138Z.
 - Commits+pushes: submodule 8c8514f (README snapshot/codec set/static §7),
   outer bc25a03 (build scripts, batteries, HANDOFF, pointer bump).
+- GitHub release: **static-v3 PUBLISHED** (fresh user PAT, env-only) —
+  `releases/latest` → static-v3, asset `ffmpeg-static-x86_64-linux-gnu.zip`
+  152,560,639 B, upload verified (log `build/release-v3.log`). The whole
+  2026-12-04 delivery is now fully closed.
 - Recipe learnings (batteries): vvenc `-preset` is an INTEGER 0..4 (x264
   strings fail); JPEG XS has NO container muxer in master → encode-to-null;
   battery output files need `-y` (non-tty overwrite prompt).
 
 ## Next unfinished task
 
-1. **static-v3 GitHub release** (only blocker left): the GitHub PAT now
-   401s (revoked/expired). Needs a fresh fine-grained PAT (contents:write
-   on suedenglehem/jrottenberg-ffmpeg-sm_75_120; env-only, never stored)
-   → `GITHUB_TOKEN=<PAT> ./build/release_static.sh` (auto-bumps to
-   static-v3; rebuilds the 145 MB zip itself — a copy already sits
-   untracked at repo root). Docs already point at `releases/latest`;
-   until v3 is live that resolves to the stale v2 zip.
-2. fass/fassthon `:9.0.2` pins: the `:9.0.2` tag was REMOVED from Docker
+1. fass/fassthon `:9.0.2` pins: the `:9.0.2` tag was REMOVED from Docker
    Hub 2026-11-30, so a fresh pull now 404s — boxes with the image
    locally (this one: `06ff37c279dc…`) keep working. Resolve by
    relaxing the pins to `:latest` or retagging+pushing `:9.0.2` back from
    the local image (one command, byte-identical digest). Changing the
    deployment base is a user call.
-3. fassthon pin commit `645427b` is UNPUSHED: its main diverged from its
+2. fassthon pin commit `645427b` is UNPUSHED: its main diverged from its
    local origin `/dd2/andrei/fass`; no force per standing rule.
-4. fass `docker/ffmpeg/COMPILING.md` line ":latest ships the rist://
+3. fass `docker/ffmpeg/COMPILING.md` line ":latest ships the rist://
    protocol" is true again after the retag.
 
 ## Known problems

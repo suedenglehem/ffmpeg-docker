@@ -1,7 +1,7 @@
 # HANDOFF — ffmpeg-docker
 
-## Current goal (2026-12-04, IN PROGRESS): six new libs + source-of-day FFmpeg
-Scope (user-confirmed): static bundle + static-v2 release zip + Docker `:latest`
+## Current goal (2026-12-04, DONE): six new libs + source-of-day FFmpeg
+Scope (user-confirmed): static bundle + static-v3 release zip + Docker `:latest`
 rebuild + Hub push (push only when tests green). New modules: davs2 (AVS2),
 xevd (EVC→decoder `evc`), zvbi (teletext), fdk-xhe-aac (xHE-AAC), svtjpegxs
 (JPEG XS enc+dec), vvenc (VVC). aom/svtav1 already present. FFmpeg pinned
@@ -41,15 +41,14 @@ xevd (EVC→decoder `evc`), zvbi (teletext), fdk-xhe-aac (xHE-AAC), svtjpegxs
   README, read-back verified byte-identical (18,609 chars); skill's
   references/ffmpeg-sm_75_120-overview.md synced to match (it had
   predated the Hub prune and was stale back to the :9.0.2 era).
-- ONLY REMAINING: GitHub release asset (task #19). static-v1+v2 exist;
-  next tag = static-v3. GITHUB release needs a contents:write PAT — the
-  classic PAT from earlier sessions now returns 401 (revoked/expired;
-  likely GitHub's leak scanner). Zip is prebuilt (untracked!) at repo root
-  ffmpeg-static-x86_64-linux-gnu.zip (145 MB, from build #7). Publish:
-  `GITHUB_TOKEN=<fresh PAT> ./build/release_static.sh` — tag check is
-  idempotent, script rebuilds the zip itself anyway; releases/latest then
-  serves the new zip (docs already point there; until v3 is up they
-  resolve to the stale v2 zip).
+- GitHub release DONE (last item): static-v3 PUBLISHED with a fresh
+  user-supplied PAT (env-only inline, never stored; the old classic PAT
+  had 401'd). Log build/release-v3.log: "Release static-v3 created …
+  (asset 152560639 bytes, upload verified)"; verified independently —
+  releases/latest 302s to tag static-v3 and the download URL range-fetches
+  the real blob. Docs' `releases/latest` links now resolve to the new
+  bundle. Untracked repo-root scratch ffmpeg-static-x86_64-linux-gnu.zip
+  left in place (regenerable by the same script; delete if disk matters).
 - Battery recipe facts (don't relearn): vvenc `-preset` is an INTEGER
   0..4 (0=fastest; x264 strings fail the wrapper); JPEG XS: NO container
   muxer has a jpegxs codec tag in master → encode-to-null only; give every
