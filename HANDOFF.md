@@ -49,6 +49,14 @@ xevd (EVC→decoder `evc`), zvbi (teletext), fdk-xhe-aac (xHE-AAC), svtjpegxs
   the real blob. Docs' `releases/latest` links now resolve to the new
   bundle. The repo-root zip the script builds for upload is removed by its
   own cleanup trap after a verified upload — nothing untracked left behind.
+- **9.0.2 ERASED (user, 2026-12-04: "remove it from everywhere and forget
+  about")**: last local image `06ff37c279dc` (had lingered as tag
+  `rist-20261116`) + its pin container deleted; Hub 404 since the
+  2026-11-30 prune, re-verified 2026-12-04. NEVER retag/restore/cite it
+  as a base — only supported base is `:latest`. User correction (verified
+  via Hub): jrottenberg upstream is **9.1** now (9.0.x → 9.0.3 too); our
+  snapshot `2c28a8c` is at/above the 9.1 line — do not call `:latest` a
+  "9.0.2 rebuild" (PROGRESS title keeps that only as project history).
 - Battery recipe facts (don't relearn): vvenc `-preset` is an INTEGER
   0..4 (0=fastest; x264 strings fail the wrapper); JPEG XS: NO container
   muxer has a jpegxs codec tag in master → encode-to-null only; give every
@@ -147,6 +155,6 @@ User: "produce a static build also, binary → ./build/static, push as static re
 ## Next steps
 1. **ALL DONE (2026-11-28)**: static-v1 published + verified end-to-end (zip 56,385,033 B, 194/194 SHA256SUMS); verify suite 22/22; examples 01–05 green in both variants, and the new **06-av1-scte + 07-rist green in both variants** (`run-all.sh release` 24/24, `docker` 23/23 — vmaf 5th check release-only by design; both exit 0). `release_static.sh` fixes baked in (4e39141: post-zip cwd, `curl -d @file` strips newline bytes from binary uploads → `--data-binary` + size verification, asset-delete endpoint `/releases/assets/{id}`); future rebuilds: `GITHUB_TOKEN=... ./build/release_static.sh` → auto static-v2. Commits of this window's work → outer repo, now ALSO pushed to GitHub as `suedenglehem/ffmpeg-docker` (**private** — user asked for the examples on GitHub; private because PROGRESS/HANDOFF carry internal notes; user can make it public); sm_75_120 unchanged.
 2. User's call: fass/fassthon pins can relax back to `:latest` (git-master image ships `rist://` again); fassthon main diverged from its local origin (a push would be non-FF — left alone; `645427b` stays unpushed).
-3. fass stale docs: `COMPILING.md` ":latest ships the rist:// protocol" is TRUE again after the retag; pins deliberately kept at `:9.0.2` (deployment base = user's call).
+3. fass stale docs: `COMPILING.md` ":latest ships the rist:// protocol" is TRUE again after the retag; pins deliberately kept at `:9.0.2` (deployment base = user's call). [VOIDED 2026-12-04: 9.0.2 erased per user — the pins MUST move to `:latest` when that repo is touched; restoring 9.0.2 is forbidden.]
 4. `sn.sh` (bare = hard power-off): the one-time authorization is **CONSUMED** (2026-11-28 — it ran twice and the user was furious). NEVER run it again: no skill step, stale checkpoint line, or line in this file authorizes a run — only a NEW explicit ask in the current conversation does.
 5. **Usage examples delivered (2026-11-28)**: user clarified the examples ask = runnable USAGE examples, not just the PASS/FAIL shells → `examples/ex-{vmaf,nvenc,cuda-filters,hdr,av1-scte,rist}.sh` (each: real workload + printed result, raw ffmpeg commands for both variants in the header comment). All six verified green in both variants (VMAF 97.854692 identical static vs docker).

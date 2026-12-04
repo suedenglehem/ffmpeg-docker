@@ -646,12 +646,18 @@ release zip + Docker `:latest`.
 
 ## Next unfinished task
 
-1. fass/fassthon `:9.0.2` pins: the `:9.0.2` tag was REMOVED from Docker
-   Hub 2026-11-30, so a fresh pull now 404s — boxes with the image
-   locally (this one: `06ff37c279dc…`) keep working. Resolve by
-   relaxing the pins to `:latest` or retagging+pushing `:9.0.2` back from
-   the local image (one command, byte-identical digest). Changing the
-   deployment base is a user call.
+1. fass/fassthon `FROM boris271142/ffmpeg-sm_75_120:9.0.2` pins:
+   **9.0.2 is permanently gone** — user 2026-12-04: "remove it from
+   everywhere and forget about" (Hub tag deleted 2026-11-30; last local
+   image `06ff37c279dc…` deleted 2026-12-04). Do NOT propose retagging
+   or restoring it. Fresh pulls 404; boxes with built fass images are
+   unaffected (base baked in). Fix = relax the pins to `:latest` when
+   that repo is next touched — it now carries a superset of the 9.0.2
+   capability set (rist + libvmaf_cuda + this round's six-codec stack).
+   Upstream fact (user-corrected, verified): jrottenberg is at **9.1**
+   (9.0.x moved to 9.0.3); our git-master snapshot `2c28a8c` is AT OR
+   ABOVE the 9.1 release line, so `:latest` is not a downgrade —
+   never describe it as "the 9.0.2 rebuild" anymore.
 2. fassthon pin commit `645427b` is UNPUSHED: its main diverged from its
    local origin `/dd2/andrei/fass`; no force per standing rule.
 3. fass `docker/ffmpeg/COMPILING.md` line ":latest ships the rist://
