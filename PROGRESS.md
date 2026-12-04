@@ -635,7 +635,10 @@ release zip + Docker `:latest`.
   outer bc25a03 (build scripts, batteries, HANDOFF, pointer bump).
 - GitHub release: **static-v3 PUBLISHED** (fresh user PAT, env-only) —
   `releases/latest` → static-v3, asset `ffmpeg-static-x86_64-linux-gnu.zip`
-  152,560,639 B, upload verified (log `build/release-v3.log`). The whole
+  152,560,639 B, upload verified (log `build/release-v3.log`). Post-publish
+  E2E: zip re-downloaded from `releases/latest` — 216/216 stage SHA256SUMS
+  entries OK (only `ffmpeg.sha256` outside the manifest, by design) and the
+  extracted binary runs with pin `git-2026-12-03-2c28a8c`. The whole
   2026-12-04 delivery is now fully closed.
 - Recipe learnings (batteries): vvenc `-preset` is an INTEGER 0..4 (x264
   strings fail); JPEG XS has NO container muxer in master → encode-to-null;
@@ -656,4 +659,5 @@ release zip + Docker `:latest`.
 
 ## Known problems
 
-- Disk on `/` is 97% full (15G free): CUDA devel image ~3.5G + build layers; prune cache after build
+- Disk (re-measured 2026-12-04): `/` 28% used (274G free) — the old "97% full"
+  alert is gone; `/dd2` 85% used (230G free). Docker prune no longer urgent.
