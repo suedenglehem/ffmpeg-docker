@@ -9,6 +9,12 @@
 # Installs to /usr/local and re-pins the shadow x265.pc so the static
 # ffmpeg links the patched libx265.a (4.2, X265_BUILD 217) instead of apt's
 # 3.5. Runs AFTER build_static_pcs.sh (needs the shadow tree present).
+#
+# Staged tree build/x265-roi-fix is gitignored; regenerate from the pertitle
+# vendor tree (patches already applied there — encoder.cpp, frame.cpp,
+# CMakeLists.txt fast-math-off; record: vendor/x265/roi-fix/README.md):
+#   cp -a /dd2/andrei/pertitle/vendor/x265/Multicorewareinc-x265-73cb90a \
+#         build/x265-roi-fix
 set -e
 
 SRC=/tmp/workdir/x265-roi-fix
