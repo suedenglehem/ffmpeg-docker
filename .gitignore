@@ -24,3 +24,10 @@ build/static-harness/
 # qp_probe static release staging + source export (rebuild: ./build/build_static_qp.sh)
 build/static-qp/
 build/ffmpeg-src-qp/
+
+# x265 ROI-fix source staged for the static build (regenerate: copy the
+# patched x265 4.2 tree from pertitle vendor/x265/roi-fix/README.md notes)
+build/x265-roi-fix/
+
+# static release zips (built by release_static_qp.sh)
+ffmpeg-qp-static*.zip

@@ -187,6 +187,12 @@ echo "=== Configure + build ==="
 for _pcd in ${PKG_CONFIG_PATH//:/ }; do rm -f "$_pcd/libva-x11.pc"; done
 test -z "$(pkg-config --list-all 2>/dev/null | grep '^libva-x11')" \
     || { echo "FATAL: libva-x11.pc still visible to pkg-config"; exit 1; }
+# x265 4.2 is built with -ffast-math: its static lib calls vectorized math
+# symbols (_ZGVeN8v_*) that only libmvec provides. Pin libmvec STATICALLY
+# (full-path .a, same pattern as libz/libpng above) so the link gate below
+# sees no libmvec.so.1 NEEDED entry.
+test -f /usr/lib/x86_64-linux-gnu/libmvec.a \
+    || { echo "FATAL: /usr/lib/x86_64-linux-gnu/libmvec.a missing (libc6-dev)"; exit 1; }
 ./configure --disable-debug \
     --disable-doc \
     --enable-ffplay \
@@ -250,6 +256,7 @@ test -z "$(pkg-config --list-all 2>/dev/null | grep '^libva-x11')" \
     --extra-libs=/usr/lib/x86_64-linux-gnu/libz.a \
     --extra-libs=/usr/lib/x86_64-linux-gnu/libpng16.a \
     --extra-libs=-lm \
+    --extra-libs=/usr/lib/x86_64-linux-gnu/libmvec.a \
     --ld=g++ \
     --prefix="${PREFIX}"
 
@@ -262,6 +269,8 @@ grep -q -- '--extra-libs=/usr/lib/x86_64-linux-gnu/libpng16.a' ffbuild/config.lo
     || { echo "FATAL: --extra-libs missing from configure argv (truncated invocation)"; exit 1; }
 grep -q -- "--prefix=${PREFIX}" ffbuild/config.log \
     || { echo "FATAL: --prefix missing from configure argv (truncated invocation)"; exit 1; }
+grep -q -- '--extra-libs=/usr/lib/x86_64-linux-gnu/libmvec.a' ffbuild/config.log \
+    || { echo "FATAL: --extra-libs libmvec pin missing from configure argv"; exit 1; }
 
 # $ORIGIN/lib RUNPATH — appended to ffbuild/config.mak AFTER configure, NOT
 # passed via --extra-ldflags: that value dies in the expansion chain.

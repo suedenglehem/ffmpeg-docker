@@ -40,8 +40,10 @@ NOTES="${NOTES}
     Static ffmpeg build with the qp_probe add-on (branch qpmap-qp-probe:
     libavfilter/vf_qp_probe.c per-GOP QP-offset actuator + cuts scene-cut
     mode, roi_side libsvtav1, mpegtsenc edits). RIST + SRT + CUDA libvmaf +
-    full codec set + whisper. Fully self-contained: NVIDIA driver libs are
-    dlopened at runtime; libcuda.so.1 is bundled in lib/ (\$ORIGIN rpath).
+    full codec set + whisper. Fully self-contained; libcuda.so.1 is NOT
+    bundled — the host NVIDIA driver's libcuda is dlopened at runtime
+    (\$ORIGIN/lib rpath; CUDA 12.8 runtime is minor-version-compatible
+    with 12.x/13.x drivers).
 
     Quick start:
         unzip ${BASE}.zip -d /opt && /opt/ffmpeg -i in.mp4 -vf qp_probe=... -c:v hevc_nvenc out.mp4

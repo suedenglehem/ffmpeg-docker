@@ -675,5 +675,6 @@ release zip + Docker `:latest`.
 
 ## Known problems
 
-- Disk (re-measured 2026-12-04): `/` 28% used (274G free) — the old "97% full"
-  alert is gone; `/dd2` 85% used (230G free). Docker prune no longer urgent.
+- Disk (re-measured 2026-12-04, post-prune): `/` 28% used (275G free) — the old
+  "97% full" alert is gone; `/dd2` 60% used (591G free) after the build-cache
+  (−272.5 GB) + image (−146.9 GB) prunes. Docker prune no longer urgent.

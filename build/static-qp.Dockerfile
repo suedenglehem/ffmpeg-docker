@@ -134,6 +134,14 @@ RUN chmod +x /tmp/workdir/build_static_libs_late.sh && /tmp/workdir/build_static
 # must come AFTER the late layer's [4] pc patches (it shadows their output).
 COPY build_static_pcs.sh /tmp/workdir/
 RUN chmod +x /tmp/workdir/build_static_pcs.sh && /tmp/workdir/build_static_pcs.sh
+# x265 ROI lifetime fix (2026-12-09): patched x265 4.2 built from source
+# (build/x265-roi-fix) replaces apt's 3.5; shadow x265.pc re-pinned so the
+# static ffmpeg links the patched libx265.a. Fixes the qp_probe ROI
+# SIGSEGV (recycled Frame with unallocated m_quantOffsets -> memcpy NULL);
+# notes in pertitle vendor/x265/roi-fix. Own layer after the pcs layer.
+COPY x265-roi-fix /tmp/workdir/x265-roi-fix
+COPY build_static_x265qp.sh /tmp/workdir/
+RUN chmod +x /tmp/workdir/build_static_x265qp.sh && /tmp/workdir/build_static_x265qp.sh
 # qp_probe variant: the ffmpeg-src export (branch qpmap-qp-probe, HEAD +
 # uncommitted edits applied) replaces the VCA-FFmpeg + git-master clone.
 # Everything ABOVE this line stays byte-identical to static.Dockerfile so
