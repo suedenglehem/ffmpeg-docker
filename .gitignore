@@ -20,3 +20,7 @@ build/static/
 
 # harness scratch stage (host-driver libcuda; rebuilt ad hoc)
 build/static-harness/
+
+# qp_probe static release staging + source export (rebuild: ./build/build_static_qp.sh)
+build/static-qp/
+build/ffmpeg-src-qp/
