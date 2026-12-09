@@ -24,14 +24,17 @@ fi
 git -C "$REPO" rev-parse -q --verify "refs/tags/$TAG" >/dev/null && \
     { echo "FATAL: tag $TAG already exists — bump with TAG=qp-static-v$(( $(git -C "$REPO" tag -l 'qp-static-v*' | sed 's/qp-static-v//' | sort -n | tail -1) + 1 ))" >&2; exit 1; }
 
-BIG=$(find "$STAGE" -type f -size +100M)
+BIG=$(find "$STAGE" -type f -size +95M)
 if [ -n "$BIG" ]; then
-    echo "Files over 100MB (non-LFS git push impossible):"
+    echo "Files over 95MB (non-LFS git push impossible):"
     echo "$BIG"
     MODE=release
 else
     MODE=git
 fi
+# Release-asset mode can be forced (the git mode needs a main branch in REPO;
+# pertitle_encoding has none, and ~100MB binaries sit right on the threshold):
+MODE=${MODE_OVERRIDE:-$MODE}
 echo "Release mode: $MODE  (tag: $TAG, repo: $ORIGIN)"
 
 NOTES="$(cat "$STAGE/VERSION.txt" 2>/dev/null | head -4 | sed 's/^/    /')"
